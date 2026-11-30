@@ -434,7 +434,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.11.30.1';
+  const APP_VERSION = '2026.11.30.2';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -445,9 +445,9 @@
   const JUMP_PHASES = [
     {n:1, name:'Foundation', from:'2026-12-01', goal:'Learn to land softly and let your tendons adapt. Volume is low on purpose — do not rush this phase.'},
     {n:2, name:'Build',      from:'2026-12-28', goal:'Chair drop jumps and single-leg hops join. Reactive power starts to climb.'},
-    {n:3, name:'Power',      from:'2027-02-22', goal:'Light-dumbbell jumps join. Every rep is maximal — quality over quantity.'},
-    {n:4, name:'Taper',      from:'2027-04-19', goal:'Fewer reps, same intensity. You should feel springy, not tired, going into the tournament.'},
-    {n:5, name:'Next Block', from:'2027-05-24', goal:'Back to full volume to keep pushing your vertical up.'},
+    {n:3, name:'Power',      from:'2027-02-15', goal:'Light-dumbbell jumps join. Every rep is maximal — quality over quantity.'},
+    {n:4, name:'Peak & In-Season', from:'2027-03-22', goal:'Tournament window (April–May). About half the reps, same max effort, so you stay springy for games. Skip the Sunday jump day in any week you play 2+ games.'},
+    {n:5, name:'Next Block', from:'2027-06-07', goal:'Back to full volume to keep pushing your vertical up.'},
   ];
   function currentPhase(ds){
     let cur = JUMP_PHASES[0];
@@ -609,7 +609,7 @@
         1:{t:[5,5,5], cue:'Foundation: max height every rep, land softly and quietly, reset for a second between reps.'},
         2:{t:[5,5,5], cue:'Build: add a fast arm swing and a quicker dip. Speed out of the bottom is the goal.'},
         3:{t:[5,5,5], cue:'Power: every rep is a test attempt. Full effort, and stop the set if your height drops.'},
-        4:{t:[3,3,3], cue:'Taper: fewer reps, same maximal effort. Stay sharp, not tired.'},
+        4:{t:[3,3,3], cue:'In-season: fewer reps, same maximal effort. Stay sharp, not tired.'},
         5:{t:[5,5,5], cue:'Next block: back to full volume. Try to beat your jump-test number.'},
       },
       muscle:'Quads, glutes, calves and hip extensors (stretch-shortening cycle)',
@@ -674,7 +674,7 @@
         1:{t:[5,5,5], cue:'Foundation: pause 2 seconds at the bottom, then jump as high as you can.'},
         2:{t:[5,5,5], cue:'Build: keep the 2-second pause, then drive up as high as you can.'},
         3:{t:[5,5,5], cue:'Power: keep the pause, and drive harder out of the bottom.'},
-        4:{t:[3,3,3], cue:'Taper: 3 reps, same intent.'},
+        4:{t:[3,3,3], cue:'In-season: 3 reps, same intent.'},
         5:{t:[5,5,5], cue:'Next block: full volume again.'},
       },
       muscle:'Quads, glutes, calves (concentric power, no stretch reflex)',
@@ -687,7 +687,7 @@
       phases:{
         2:{t:[4,4,4], cue:'Build: step off the chair, land on both feet, and jump straight back up the instant you touch down.'},
         3:{t:[5,5,5], cue:'Power: aim to leave the ground almost as soon as you land, and reach higher than your normal jump.'},
-        4:{t:[3,3,3], cue:'Taper: 3 reps, crisp and fast.'},
+        4:{t:[3,3,3], cue:'In-season: 3 reps, crisp and fast.'},
         5:{t:[5,5,5], cue:'Next block: full volume again.'},
       },
       muscle:'Quads, glutes, calves, Achilles tendon (fast stretch-shortening cycle)',
@@ -700,19 +700,19 @@
       phases:{
         2:{t:[4,4,4], cue:'Build: jump off one leg, land on the same leg and freeze for 1 second.'},
         3:{t:[5,5,5], cue:'Power: add a faster arm swing and a bigger dip.'},
-        4:{t:[3,3,3], cue:'Taper: 3 reps per leg, same effort.'},
+        4:{t:[3,3,3], cue:'In-season: 3 reps per leg, same effort.'},
         5:{t:[5,5,5], cue:'Next block: full volume again.'},
       },
       muscle:'Quads, glutes, calves, ankle stabilizers (single-leg power)',
       how:['Stand on one leg near a wall for balance if needed.','Dip quickly, swing your arms, and jump as high as you can off that one leg.','Land on the same leg, knee over toes, and hold still for 1 second.','Finish all reps, then switch legs.'],
       tip:'If you wobble or your knee caves in on landing, drop the reps. Control first, height second.'},
     {id:'db_jump_squat', day:['jump'], tag:'Explosive', name:'Light-DB Jump Squat', sets:3, rest:90, setSecs:30, badge:'3×5', type:'weight', targets:[5,5,5],
-      since:{jump:'2027-02-22'}, prefill:true, unitSuffix:'',
+      since:{jump:'2027-02-15'}, prefill:true, unitSuffix:'',
       baseBlurb:'Jumping with a light load builds explosive force. Keep it light: speed beats weight here.',
       blurb:'',
       phases:{
         3:{t:[5,5,5], cue:'Power: use light dumbbells, about 10–20% of your body weight in total, e.g. 2 × 5–8 kg.'},
-        4:{t:[3,3,3], cue:'Taper: 3 reps, even lighter.'},
+        4:{t:[3,3,3], cue:'In-season: 3 reps, even lighter.'},
         5:{t:[5,5,5], cue:'Next block: add a little weight only if the jump stays just as fast.'},
       },
       muscle:'Quads, glutes, calves, hip extensors (loaded power)',
@@ -726,7 +726,7 @@
         1:{t:[4,4,4], cue:'Foundation: jump forward as far as you can, land on both feet, and freeze for 2 seconds.'},
         2:{t:[4,4,4], cue:'Build: same 2-second landing freeze, and try to beat your last distance.'},
         3:{t:[5,5,5], cue:'Power: same landing control, with a harder arm swing and a longer jump.'},
-        4:{t:[3,3,3], cue:'Taper: 3 reps, same effort.'},
+        4:{t:[3,3,3], cue:'In-season: 3 reps, same effort.'},
         5:{t:[5,5,5], cue:'Next block: full volume again.'},
       },
       muscle:'Glutes, hamstrings, quads (horizontal power and acceleration)',
@@ -740,7 +740,7 @@
         1:{t:[6,6,6], cue:'Foundation: short hops side to side, sticking every landing on one leg for 1 second.'},
         2:{t:[8,8,8], cue:'Build: longer bounds, still sticking each landing.'},
         3:{t:[10,10,10], cue:'Power: continuous bounds, fast, no pause between them.'},
-        4:{t:[6,6,6], cue:'Taper: fewer bounds, same speed.'},
+        4:{t:[6,6,6], cue:'In-season: fewer bounds, same speed.'},
         5:{t:[10,10,10], cue:'Next block: full volume again.'},
       },
       muscle:'Glutes (especially medius), quads, calves, ankle stabilizers',
@@ -754,7 +754,7 @@
         1:{t:[10,10,10], cue:'Foundation: stay on the balls of your feet, knees nearly straight, and keep each hop short.'},
         2:{t:[12,12,12], cue:'Build: spend as little time on the ground as you can.'},
         3:{t:[15,15,15], cue:'Power: fast and springy, like the floor is hot.'},
-        4:{t:[8,8,8], cue:'Taper: fewer hops, same snap.'},
+        4:{t:[8,8,8], cue:'In-season: fewer hops, same snap.'},
         5:{t:[15,15,15], cue:'Next block: full volume again.'},
       },
       muscle:'Calves, Achilles tendon, feet (reactive stiffness)',
@@ -768,7 +768,7 @@
         1:{t:[10,10,10], cue:'Foundation: shuffle back and forth, touching the floor at each marker. Stay low and fast.'},
         2:{t:[12,12,12], cue:'Build: add an explosive first step each time you change direction.'},
         3:{t:[15,15,15], cue:'Power: all-out speed with sharp stops and restarts at each marker.'},
-        4:{t:[8,8,8], cue:'Taper: shorter bursts, same speed.'},
+        4:{t:[8,8,8], cue:'In-season: shorter bursts, same speed.'},
         5:{t:[15,15,15], cue:'Next block: full length again.'},
       },
       muscle:'Glutes, quads, adductors, calves (lateral speed and change of direction)',
