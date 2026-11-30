@@ -434,7 +434,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.11.30.2';
+  const APP_VERSION = '2026.11.30.3';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -594,7 +594,7 @@
       blurb:"Swapped in for the hanging version since a full hang isn't practical on a low bar — same lower-ab, hip-flexion pattern, done lying down instead.",
       muscle:'Lower abs, hip flexors',
       how:['Lie on your back, legs straight (or knees bent for an easier version), hands at your sides or tucked under your lower back.','Keeping your lower back pressed into the floor, raise your legs up toward the ceiling.','Lower them back down slowly, stopping the moment your lower back starts to arch off the floor.'],
-      tip:"That last point matters most — the second your back arches, you've gone past today's range. Bend your knees to shorten the lever if straight legs make that happen too early."},
+      tip:"That last point matters most — the second your back arches, you've gone past today's range. Bend your knees to shorten the lever if straight legs make that happen too early. Once 15 clean reps feel easy, strap on your 1.5 kg ankle weights."},
     {id:'prone_y_raise', day:['pull'], tag:'Lower Traps', name:'Prone Y-Raise', sets:3, rest:45, badge:'3×15–20', type:'bodyweight', targets:[15,15,'F'],
       blurb:'Your lower traps were only getting indirect work from everything else this session — EMG research shows this move activates them better than almost anything else you can do.',
       muscle:'Lower trapezius, rear delts, rhomboids',
@@ -629,7 +629,7 @@
       blurb:'Also swapped from the hanging version for the same bar-height reason — twisting your legs to each side once they\'re up is what shifts the load onto your obliques instead of just your hip flexors.',
       muscle:'Obliques, hip flexors',
       how:['Lie on your back, arms out to your sides for stability, and raise both legs straight up so they\'re off the floor.','Keeping your shoulders flat on the floor and your legs elevated the whole time, rotate them over to one side, then back to center.','Rotate to the other side, then back to center — that\'s one rep each way. Your legs never touch back down between reps.'],
-      tip:'The moment your legs drop toward the floor, you\'ve lost the exercise. Keep the range small and controlled rather than twisting further than you can hold with your legs still lifted.'},
+      tip:'The moment your legs drop toward the floor, you\'ve lost the exercise. Keep the range small and controlled rather than twisting further than you can hold with your legs still lifted. Once 12 clean reps per side feel easy, strap on your 1.5 kg ankle weights.'},
     {id:'lateral_lunge', day:['legsA','legsB'], tag:'Hips', name:'Lateral Lunge', sets:3, rest:60, badge:'3×10–12/side', type:'weight', targets:[10,10,'F'],
       blurb:"The one plane of motion nothing else here trains — side-to-side movement works your hip abductors and adductors, which every squat and forward lunge otherwise skips entirely.",
       muscle:'Glute medius, adductors, quads (working leg)',
@@ -774,6 +774,18 @@
       muscle:'Glutes, quads, adductors, calves (lateral speed and change of direction)',
       how:['Set two markers about 3 m apart and start in an athletic stance, low hips and chest up.','Shuffle to a marker without crossing your feet, touch the floor, then explode back the other way.','Keep going at full speed for the time shown, then rest.'],
       tip:'Do not cross your feet or stand up tall. Staying low is what makes it a basketball drill.'},
+    {id:'knee_drive', day:['jump'], tag:'Speed', name:'Explosive Knee Drive', sets:2, rest:45, setSecs:40, badge:'2×10/leg', type:'bodyweight', targets:[10,10],
+      since:{jump:'2026-12-06'}, prefill:true, noPR:true, unitSuffix:'/leg',
+      baseBlurb:'Wear your 1.5 kg ankle weights. Strong, fast hip flexors power your first step and sprint speed. Reps are per leg.',
+      blurb:'',
+      phases:{
+        1:{t:[10,10], cue:'Drive the knee up to hip height as fast as you can, then lower it under control.'},
+        4:{t:[6,6], cue:'In-season: 6 per leg, same speed.'},
+        5:{t:[10,10], cue:'Next block: full volume again.'},
+      },
+      muscle:'Hip flexors (iliopsoas, rectus femoris), core',
+      how:['Strap a 1.5 kg ankle weight on each ankle and stand tall next to a wall, one hand on it for balance.','Snap one knee up to hip height as fast as you can, toes pulled up, like a sprinter\'s stride.','Lower it slowly, then repeat. Do all reps on one leg, then switch.'],
+      tip:'The speed of the knee going UP is the whole point. Stay tall and do not lean back.'},
   ];
 
   const STORAGE_KEY = 'workout-log';
