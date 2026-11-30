@@ -110,6 +110,7 @@
   .day-pill.is-catchup{ border:1.5px dashed var(--gold); }
   .today-chip.catchup-chip{ background:transparent; color:var(--gold); border:1px dashed var(--gold); }
   .preview-banner.catchup{ border-color:var(--gold); color:var(--text); }
+  .jump-intro{ border-color:rgba(255,138,61,.55); }
   .catchup-banner{ margin:0 0 14px; padding:11px 12px 11px 14px; background:rgba(255,203,107,.08); border:1px solid rgba(255,203,107,.6); border-radius:14px; font-size:12.5px; color:var(--text); display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .catchup-banner button{ background:var(--gold); border:none; color:var(--bg); font-family:'Inter',system-ui,sans-serif; font-size:12px; font-weight:600; padding:8px 13px; border-radius:999px; cursor:pointer; flex:none; }
   .day-pill.selected{ background:linear-gradient(150deg, var(--gold), var(--accent)); box-shadow:0 6px 18px rgba(255,138,61,.35); border-color:transparent; }
@@ -352,6 +353,17 @@
         <div class="trend-chart hidden" id="bwTrend"></div>
       </div>
 
+      <div class="card bw-card">
+        <span class="card-tag">Explosiveness</span>
+        <div class="card-head"><span class="card-name">Vertical Jump Test</span></div>
+        <p class="card-blurb">Test every 4 weeks, on a Wednesday after your warm-up. Stand sideways to a wall and mark your standing reach. Jump with no step and mark your highest touch. Log the best of 3, in cm.</p>
+        <div style="display:flex; gap:8px; align-items:center; margin:8px 0 0;">
+          <input class="bw-input" id="vjInput" type="number" inputmode="decimal" placeholder="cm jumped">
+          <button class="backup-btn" id="vjLogBtn" type="button">Log</button>
+        </div>
+        <p class="backup-note" id="vjSummary"></p>
+      </div>
+
       <div class="card backup-card">
         <span class="card-tag">Data</span>
         <div class="card-head"><span class="card-name">Backup &amp; Restore</span></div>
@@ -422,12 +434,52 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.11.07.1';
+  const APP_VERSION = '2026.11.30.1';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
-    {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'rest'},
+    {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
   ];
-  const DAY_TITLE = {push:'Push Day', pull:'Pull Day', legsA:'Leg Day — Quads', legsB:'Leg Day — Hams/Glutes', rest:'Rest Day'};
+  const DAY_TITLE = {push:'Push Day', pull:'Pull Day', legsA:'Leg Day — Quads', legsB:'Leg Day — Hams/Glutes', jump:'Jump Day (Optional)', rest:'Rest Day'};
+  // Explosive-training blocks (vertical jump, first step, lateral power) leading into the May tournament.
+  // Dates are the first day of each phase. Edit these if the tournament date changes.
+  const JUMP_PHASES = [
+    {n:1, name:'Foundation', from:'2026-12-01', goal:'Learn to land softly and let your tendons adapt. Volume is low on purpose — do not rush this phase.'},
+    {n:2, name:'Build',      from:'2026-12-28', goal:'Chair drop jumps and single-leg hops join. Reactive power starts to climb.'},
+    {n:3, name:'Power',      from:'2027-02-22', goal:'Light-dumbbell jumps join. Every rep is maximal — quality over quantity.'},
+    {n:4, name:'Taper',      from:'2027-04-19', goal:'Fewer reps, same intensity. You should feel springy, not tired, going into the tournament.'},
+    {n:5, name:'Next Block', from:'2027-05-24', goal:'Back to full volume to keep pushing your vertical up.'},
+  ];
+  function currentPhase(ds){
+    let cur = JUMP_PHASES[0];
+    JUMP_PHASES.forEach(p => { if(ds >= p.from) cur = p; });
+    return cur;
+  }
+  function phaseWeekInfo(ds){
+    const p = currentPhase(ds);
+    const i = JUMP_PHASES.indexOf(p);
+    const day = 86400000;
+    const start = new Date(p.from + 'T00:00:00'), now = new Date(ds + 'T00:00:00');
+    const week = Math.max(1, Math.floor((now - start)/day/7) + 1);
+    const next = JUMP_PHASES[i+1];
+    const total = next ? Math.round((new Date(next.from + 'T00:00:00') - start)/day/7) : null;
+    return {p, week, total};
+  }
+  // Optional days (rest + jump) never break the streak.
+  function isOptionalType(type){ return type === 'rest' || type === 'jump'; }
+  function applyPhase(ds){
+    const p = currentPhase(ds || todayStr());
+    EXERCISES.forEach(ex => {
+      if(!ex.phases) return;
+      let cfg = null;
+      for(let k=1; k<=p.n; k++){ if(ex.phases[k]) cfg = ex.phases[k]; }
+      if(!cfg) return;
+      ex.targets = cfg.t.slice();
+      const t0 = cfg.t[0];
+      ex.badge = `${ex.sets}×${t0}${ex.unitSuffix || ''}`;
+      ex.blurb = ex.baseBlurb + ' ' + cfg.cue;
+    });
+  }
+
   const REST_MESSAGES = [
     'One rest day, so make it count: sleep, protein, and staying off your feet more than usual.',
     'This is the only day your muscles get to actually rebuild — don\u2019t skip it even if you feel fine.',
@@ -445,6 +497,10 @@
     legsA: {
       warmup: ['Bodyweight squats — 10 slow reps','Leg swings front-to-back — 30s per leg','Leg swings side-to-side — 30s per leg','Walking high knees — 1 min','Glute bridges — 10 reps'],
       cooldown: ['Standing quad stretch — 30s per side','Standing hamstring stretch — 30s per side','Calf stretch against a wall — 30s per side','Kneeling hip flexor stretch — 30s per side','Seated twist for the obliques — 30s per side'],
+    },
+    jump: {
+      warmup: ['Easy jog in place or jumping jacks — 2 min','Leg swings front-to-back and side-to-side — 30s per leg','Bodyweight squats — 10 reps','Small bouncy ankle hops — 20 reps','Practice jumps: 2 at 50% effort, then 1 at 80%'],
+      cooldown: ['Standing quad stretch — 30s per side','Calf stretch against a wall — 30s per side','Kneeling hip flexor stretch — 30s per side','Standing hamstring stretch — 30s per side','Easy walk around the room — 1 min'],
     },
     legsB: {
       warmup: ['Glute bridges — 12 reps','Leg swings front-to-back — 30s per leg','Bodyweight hip hinges, practicing the RDL pattern — 1 min','Walking high knees — 1 min','Bodyweight squats — 8 reps'],
@@ -545,6 +601,20 @@
       how:['Lie face down on the mattress or floor, arms extended forward at roughly 45° from your body to form a Y, thumbs pointing up.','Keeping your arms straight, lift them a few inches off the floor, leading with your thumbs.','Squeeze your shoulder blades down and together at the top, hold briefly, then lower under control.'],
       tip:"This is a small, controlled movement, not a big one. If your neck or upper traps are doing the work instead of your upper back, the range is too big."},
 
+    {id:'cmj', day:['legsA','legsB'], tag:'Explosive', name:'Countermovement Jump', sets:3, rest:60, setSecs:15, badge:'3×5', type:'bodyweight', targets:[5,5,5],
+      since:{legsA:'2026-12-02', legsB:'2026-12-05'}, prefill:true, noPR:true, unitSuffix:'',
+      baseBlurb:'Your main vertical-jump drill. Done first, while fresh, before the squats.',
+      blurb:'',
+      phases:{
+        1:{t:[5,5,5], cue:'Foundation: max height every rep, land softly and quietly, reset for a second between reps.'},
+        2:{t:[5,5,5], cue:'Build: add a fast arm swing and a quicker dip. Speed out of the bottom is the goal.'},
+        3:{t:[5,5,5], cue:'Power: every rep is a test attempt. Full effort, and stop the set if your height drops.'},
+        4:{t:[3,3,3], cue:'Taper: fewer reps, same maximal effort. Stay sharp, not tired.'},
+        5:{t:[5,5,5], cue:'Next block: back to full volume. Try to beat your jump-test number.'},
+      },
+      muscle:'Quads, glutes, calves and hip extensors (stretch-shortening cycle)',
+      how:['Stand tall, feet shoulder-width, on a hard floor in sneakers (not on the mattress).','Dip fast to a quarter-to-half squat while swinging your arms back, then explode up with your arms driving overhead.','Land softly on the balls of your feet, hips back, knees over toes, absorbing the impact quietly.','Reset for a second, then go again. Stop the set if your jump gets lower.'],
+      tip:'Quality beats quantity. Slow or lower reps mean the set is over. Maximal effort on every rep is what builds jump height.'},
     {id:'goblet_squat', day:['legsA','legsB'], tag:'Legs', name:'Goblet Squat', sets:4, rest:120, badge:'4×8–12', type:'weight', targets:[10,10,10,'F'], since:{legsB:'2026-10-11'},
       blurb:'The most knee- and back-friendly way to load a squat pattern with one dumbbell — the main strength lift of the day.',
       muscle:'Quads, glutes, core',
@@ -596,6 +666,114 @@
       muscle:'Erector spinae, deep core (transverse abdominis), glutes, shoulder stabilizers',
       how:['Start on hands and knees, hands under shoulders, knees under hips.','Extend one arm forward and the opposite leg back at the same time, keeping your hips and shoulders level.','Hold briefly at full extension, then return under control and switch sides.'],
       tip:"Unlike everything else in this app, don't push this one to failure — it's a control exercise, not a fatigue exercise. A slow, perfectly balanced rep beats a rushed one every time. Keep your lower back flat, not arched."},
+    {id:'squat_jump', day:['jump'], tag:'Explosive', name:'Squat Jump (Paused)', sets:3, rest:60, setSecs:15, badge:'3×5', type:'bodyweight', targets:[5,5,5],
+      since:{jump:'2026-12-06'}, prefill:true, noPR:true, unitSuffix:'',
+      baseBlurb:'Pure push-off power: no dip, no bounce, just drive.',
+      blurb:'',
+      phases:{
+        1:{t:[5,5,5], cue:'Foundation: pause 2 seconds at the bottom, then jump as high as you can.'},
+        2:{t:[5,5,5], cue:'Build: keep the 2-second pause, then drive up as high as you can.'},
+        3:{t:[5,5,5], cue:'Power: keep the pause, and drive harder out of the bottom.'},
+        4:{t:[3,3,3], cue:'Taper: 3 reps, same intent.'},
+        5:{t:[5,5,5], cue:'Next block: full volume again.'},
+      },
+      muscle:'Quads, glutes, calves (concentric power, no stretch reflex)',
+      how:['Squat down until your thighs are about parallel and hold still for 2 seconds.','Without any dip or bounce, explode straight up as high as you can, arms driving.','Land softly, reset, and repeat.'],
+      tip:'The pause removes the spring, so all the height comes from raw muscle power. It is also gentler on your legs the day after leg day.'},
+    {id:'drop_jump', day:['jump'], tag:'Reactive', name:'Chair Drop Jump', sets:3, rest:75, setSecs:15, badge:'3×4', type:'bodyweight', targets:[4,4,4],
+      since:{jump:'2026-12-28'}, prefill:true, noPR:true, unitSuffix:'',
+      baseBlurb:'Trains your legs to rebound off the floor fast. Push the chair against a wall and only ever step OFF it.',
+      blurb:'',
+      phases:{
+        2:{t:[4,4,4], cue:'Build: step off the chair, land on both feet, and jump straight back up the instant you touch down.'},
+        3:{t:[5,5,5], cue:'Power: aim to leave the ground almost as soon as you land, and reach higher than your normal jump.'},
+        4:{t:[3,3,3], cue:'Taper: 3 reps, crisp and fast.'},
+        5:{t:[5,5,5], cue:'Next block: full volume again.'},
+      },
+      muscle:'Quads, glutes, calves, Achilles tendon (fast stretch-shortening cycle)',
+      how:['Stand on a sturdy chair seat (about 40 cm) pushed against a wall. If that feels too high at first, use a lower step.','Step off, do not jump off, and land on both feet on the floor.','The moment you land, jump straight up as high and as fast as you can.','Step back up, reset, repeat. Never jump ONTO the chair.'],
+      tip:'Think hot floor: minimal time on the ground. If you sink into a deep squat on landing, the drop is too high or you are tired. Stop the set.'},
+    {id:'sl_hop', day:['jump'], tag:'Explosive', name:'Single-Leg Vertical Hop', sets:3, rest:60, setSecs:20, badge:'3×4/leg', type:'bodyweight', targets:[4,4,4],
+      since:{jump:'2026-12-28'}, prefill:true, noPR:true, unitSuffix:'/leg',
+      baseBlurb:'Layups and most dunks come off one foot. Reps are per leg: do the right leg, then the left, per set.',
+      blurb:'',
+      phases:{
+        2:{t:[4,4,4], cue:'Build: jump off one leg, land on the same leg and freeze for 1 second.'},
+        3:{t:[5,5,5], cue:'Power: add a faster arm swing and a bigger dip.'},
+        4:{t:[3,3,3], cue:'Taper: 3 reps per leg, same effort.'},
+        5:{t:[5,5,5], cue:'Next block: full volume again.'},
+      },
+      muscle:'Quads, glutes, calves, ankle stabilizers (single-leg power)',
+      how:['Stand on one leg near a wall for balance if needed.','Dip quickly, swing your arms, and jump as high as you can off that one leg.','Land on the same leg, knee over toes, and hold still for 1 second.','Finish all reps, then switch legs.'],
+      tip:'If you wobble or your knee caves in on landing, drop the reps. Control first, height second.'},
+    {id:'db_jump_squat', day:['jump'], tag:'Explosive', name:'Light-DB Jump Squat', sets:3, rest:90, setSecs:30, badge:'3×5', type:'weight', targets:[5,5,5],
+      since:{jump:'2027-02-22'}, prefill:true, unitSuffix:'',
+      baseBlurb:'Jumping with a light load builds explosive force. Keep it light: speed beats weight here.',
+      blurb:'',
+      phases:{
+        3:{t:[5,5,5], cue:'Power: use light dumbbells, about 10–20% of your body weight in total, e.g. 2 × 5–8 kg.'},
+        4:{t:[3,3,3], cue:'Taper: 3 reps, even lighter.'},
+        5:{t:[5,5,5], cue:'Next block: add a little weight only if the jump stays just as fast.'},
+      },
+      muscle:'Quads, glutes, calves, hip extensors (loaded power)',
+      how:['Hold a light dumbbell in each hand at your sides.','Dip to a quarter squat and jump straight up as explosively as you can.','Land softly, absorbing through the hips and knees, and reset.'],
+      tip:'If the jump looks slow or heavy, the weight is too much. Log the combined weight of both dumbbells.'},
+    {id:'broad_jump', day:['jump'], tag:'Explosive', name:'Broad Jump (Stick It)', sets:3, rest:60, setSecs:20, badge:'3×4', type:'bodyweight', targets:[4,4,4],
+      since:{jump:'2026-12-06'}, prefill:true, noPR:true, unitSuffix:'',
+      baseBlurb:'Forward power for a quicker first step. You need about 3 m of clear floor.',
+      blurb:'',
+      phases:{
+        1:{t:[4,4,4], cue:'Foundation: jump forward as far as you can, land on both feet, and freeze for 2 seconds.'},
+        2:{t:[4,4,4], cue:'Build: same 2-second landing freeze, and try to beat your last distance.'},
+        3:{t:[5,5,5], cue:'Power: same landing control, with a harder arm swing and a longer jump.'},
+        4:{t:[3,3,3], cue:'Taper: 3 reps, same effort.'},
+        5:{t:[5,5,5], cue:'Next block: full volume again.'},
+      },
+      muscle:'Glutes, hamstrings, quads (horizontal power and acceleration)',
+      how:['Stand with feet shoulder-width, then swing your arms back and dip.','Throw your arms forward and jump out as far as you can.','Land on both feet, hips back, and freeze for 2 seconds.','Walk back and reset between reps.'],
+      tip:'A quiet, controlled landing is part of the rep. If you stumble forward, shorten the jump.'},
+    {id:'lateral_bound', day:['jump'], tag:'Explosive', name:'Lateral Skater Bound', sets:3, rest:45, setSecs:20, badge:'3×6/side', type:'bodyweight', targets:[6,6,6],
+      since:{jump:'2026-12-06'}, prefill:true, noPR:true, unitSuffix:'/side',
+      baseBlurb:'Side-to-side power for defense and quick direction changes. Reps are bounds per side.',
+      blurb:'',
+      phases:{
+        1:{t:[6,6,6], cue:'Foundation: short hops side to side, sticking every landing on one leg for 1 second.'},
+        2:{t:[8,8,8], cue:'Build: longer bounds, still sticking each landing.'},
+        3:{t:[10,10,10], cue:'Power: continuous bounds, fast, no pause between them.'},
+        4:{t:[6,6,6], cue:'Taper: fewer bounds, same speed.'},
+        5:{t:[10,10,10], cue:'Next block: full volume again.'},
+      },
+      muscle:'Glutes (especially medius), quads, calves, ankle stabilizers',
+      how:['Stand on your right leg, then push off and bound sideways to land on your left leg.','Let your arms swing across your body and keep your chest up.','Land softly on the ball of the foot, knee over toes, then bound back the other way.','Each bound counts as one rep; the number shown is bounds per side.'],
+      tip:'Land under control. A wobbly landing means the bound is too long or you are tired.'},
+    {id:'pogo', day:['jump'], tag:'Reactive', name:'Pogo Hops', sets:3, rest:45, setSecs:15, badge:'3×10', type:'bodyweight', targets:[10,10,10],
+      since:{jump:'2026-12-06'}, prefill:true, noPR:true, unitSuffix:'',
+      baseBlurb:'Small, springy hops that build ankle and Achilles stiffness, the rubber band of your jump.',
+      blurb:'',
+      phases:{
+        1:{t:[10,10,10], cue:'Foundation: stay on the balls of your feet, knees nearly straight, and keep each hop short.'},
+        2:{t:[12,12,12], cue:'Build: spend as little time on the ground as you can.'},
+        3:{t:[15,15,15], cue:'Power: fast and springy, like the floor is hot.'},
+        4:{t:[8,8,8], cue:'Taper: fewer hops, same snap.'},
+        5:{t:[15,15,15], cue:'Next block: full volume again.'},
+      },
+      muscle:'Calves, Achilles tendon, feet (reactive stiffness)',
+      how:['Stand tall with feet hip-width, arms relaxed.','Hop in place using mostly your ankles, with knees almost straight.','Keep each ground contact as short as you can, and land on the balls of your feet.'],
+      tip:'You should sound light and quick on the floor. Heavy thuds mean you are using your knees too much.'},
+    {id:'shuffle_burst', day:['jump'], tag:'Speed', name:'Lateral Shuffle Burst', sets:3, rest:60, setSecs:10, badge:'3×10s', type:'time', targets:[10,10,10],
+      since:{jump:'2026-12-06'}, prefill:true, noPR:true, unitSuffix:'s',
+      baseBlurb:'First-step quickness and defensive footwork. Place two markers (shoes or bottles) about 3 m apart.',
+      blurb:'',
+      phases:{
+        1:{t:[10,10,10], cue:'Foundation: shuffle back and forth, touching the floor at each marker. Stay low and fast.'},
+        2:{t:[12,12,12], cue:'Build: add an explosive first step each time you change direction.'},
+        3:{t:[15,15,15], cue:'Power: all-out speed with sharp stops and restarts at each marker.'},
+        4:{t:[8,8,8], cue:'Taper: shorter bursts, same speed.'},
+        5:{t:[15,15,15], cue:'Next block: full length again.'},
+      },
+      muscle:'Glutes, quads, adductors, calves (lateral speed and change of direction)',
+      how:['Set two markers about 3 m apart and start in an athletic stance, low hips and chest up.','Shuffle to a marker without crossing your feet, touch the floor, then explode back the other way.','Keep going at full speed for the time shown, then rest.'],
+      tip:'Do not cross your feet or stand up tall. Staying low is what makes it a basketball drill.'},
   ];
 
   const STORAGE_KEY = 'workout-log';
@@ -662,7 +840,7 @@
 
   function estimateLiftMinutes(list){
     let total = 0;
-    list.forEach(ex => { total += (ex.rest + 30) * ex.sets; });
+    list.forEach(ex => { total += (ex.rest + (ex.setSecs || 30)) * ex.sets; });
     total += list.length * 60;
     return Math.round(total/60);
   }
@@ -742,16 +920,17 @@
   }
   restSkip.addEventListener('click', () => { clearInterval(restInterval); restBar.classList.add('hidden'); });
 
-  function emptySet(type){
-    if(type==='weight') return {weight:'', reps:'', done:false};
-    if(type==='bodyweight') return {reps:'', done:false};
-    return {seconds:'', done:false};
+  function emptySet(type, pre){
+    const v = (pre === undefined || pre === null) ? '' : pre;
+    if(type==='weight') return {weight:'', reps:v, done:false};
+    if(type==='bodyweight') return {reps:v, done:false};
+    return {seconds:v, done:false};
   }
 
   function ensureDate(ds, exId, ex){
     if(!data[ds]) data[ds] = {};
     if(!data[ds][exId]){
-      data[ds][exId] = Array.from({length: ex.sets}, () => emptySet(ex.type));
+      data[ds][exId] = Array.from({length: ex.sets}, (_, i) => emptySet(ex.type, ex.prefill && ex.targets && typeof ex.targets[i] === 'number' ? ex.targets[i] : ''));
     }
     return data[ds][exId];
   }
@@ -764,14 +943,14 @@
     return d.toLocaleDateString('en-CA');
   }
   function isOpenDay(ds, type){
-    if(type === 'rest') return false;
+    if(isOptionalType(type)) return false;
     return ds === todayStr() || ds === yesterdayStr();
   }
   function catchUpAvailable(){
     const todayIdx = todayIndex();
     if(todayIdx === 0) return false;
     const type = SCHEDULE[todayIdx - 1].type;
-    if(type === 'rest') return false;
+    if(isOptionalType(type)) return false;
     const ds = yesterdayStr();
     const start = data._meta?.startDate;
     if(start && ds < start) return false;
@@ -896,6 +1075,35 @@
     svg.addEventListener('mousemove', e => { if(e.buttons===1) updateScrub(e.clientX); });
     svg.addEventListener('mouseleave', resetScrub);
   }
+
+  function getJumpEntries(){
+    const log = data._meta?.jumpLog || {};
+    return Object.keys(log).sort().map(d => ({date: d, val: log[d]}));
+  }
+  function renderJumpTest(){
+    const el = document.getElementById('vjSummary');
+    const entries = getJumpEntries();
+    if(!entries.length){ el.textContent = 'No tests logged yet. Do a first test this week to set your starting number.'; return; }
+    const best = Math.max(...entries.map(e => e.val));
+    const first = entries[0], last = entries[entries.length-1];
+    const diff = Math.round((last.val - first.val)*10)/10;
+    const head = entries.length > 1
+      ? `Best ${best} cm · Latest ${last.val} cm · ${diff >= 0 ? '+' : ''}${diff} cm since ${formatStartDate(first.date)}`
+      : `Starting jump: ${first.val} cm (${formatStartDate(first.date)})`;
+    const recent = entries.slice(-6).reverse().map(e => `${formatStartDate(e.date)}: ${e.val} cm`).join(' · ');
+    el.innerHTML = `${head}<br>${recent}`;
+  }
+  document.getElementById('vjLogBtn').addEventListener('click', () => {
+    const input = document.getElementById('vjInput');
+    const val = Number(input.value);
+    if(!val) return;
+    if(!data._meta) data._meta = {bestStreak:0};
+    if(!data._meta.jumpLog) data._meta.jumpLog = {};
+    data._meta.jumpLog[todayStr()] = val;
+    persist();
+    input.value = '';
+    renderJumpTest();
+  });
 
   document.getElementById('bwLogBtn').addEventListener('click', () => {
     const input = document.getElementById('bwInput');
@@ -1089,6 +1297,7 @@
   }
 
   function computePR(exId, ex){
+    if(ex.noPR) return null;
     let best = null;
     Object.keys(data).forEach(d => {
       if(d === '_meta') return;
@@ -1158,7 +1367,7 @@
       if(d > now) break;
       const ds = d.toLocaleDateString('en-CA');
       const type = getScheduleTypeForDate(d);
-      if(isDayComplete(ds, type)) count++;
+      if(!isOptionalType(type) && isDayComplete(ds, type)) count++;
     }
     return count;
   }
@@ -1175,15 +1384,20 @@
     return EXERCISES.filter(e => e.day.includes(dayType) && activeOn(e, dayType, dateStr));
   }
 
-  function isDayComplete(dateStr, dayType){
-    if(dayType === 'rest') return true;
+  // True when every set of the day's list is logged and done (ignores optional-day rules).
+  function isFullyLogged(dateStr, dayType){
     const list = exercisesFor(dayType, dateStr);
     const log = data[dateStr];
-    if(!log) return false;
+    if(!log || !list.length) return false;
     return list.every(ex => {
       const sets = log[ex.id];
       return sets && sets.length === ex.sets && sets.every(s => s.done);
     });
+  }
+  // Streak rule: optional days (rest, jump) always count; training days must be fully logged.
+  function isDayComplete(dateStr, dayType){
+    if(isOptionalType(dayType)) return true;
+    return isFullyLogged(dateStr, dayType);
   }
 
   // A finished day adds to the streak. An unfinished day that's still open
@@ -1327,6 +1541,12 @@
         rows = `<p class="modal-empty">The app wasn't set up yet on this day.</p>`;
       } else if(type === 'rest'){
         rows = `<p class="modal-empty">Scheduled rest day — nothing to log.</p>`;
+      } else if(type === 'jump'){
+        rows = dateStr < '2026-12-06'
+          ? `<p class="modal-empty">Scheduled rest day — nothing to log.</p>`
+          : (dateStr > todayD ? `<p class="modal-empty">This day hasn't happened yet.</p>`
+            : (dateStr === todayD ? `<p class="modal-empty">Optional jump day — nothing logged yet.</p>`
+              : `<p class="modal-empty">Optional jump day — you skipped it, which is fine. Your streak wasn't affected.</p>`));
       } else if(dateStr > todayD){
         rows = `<p class="modal-empty">This day hasn't happened yet.</p>`;
       } else if(dateStr === todayD){
@@ -1475,7 +1695,9 @@
       const isToday = ds === todayDateStr;
       const isFuture = ds > todayDateStr;
       let cls = 'cal-cell';
-      if(isToday){
+      if(type === 'jump'){
+        cls += isFullyLogged(ds, type) ? ' done' : (isToday ? ' pending' : ' rest');
+      } else if(isToday){
         cls += isDayComplete(ds, type) ? ' done' : ' pending';
       } else if(type === 'rest'){
         cls += ' rest';
@@ -1539,7 +1761,7 @@
     const e1rm = computeE1RM(ex.id, ex);
     const open = expandedDetails.has(ex.id);
     const videoUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' exercise proper form')}`;
-    const points = getHistoryPoints(ex.id, ex);
+    const points = ex.noPR ? [] : getHistoryPoints(ex.id, ex);
     const trendHtml = points.length >= 2 ? `<h4>Trend (last ${points.length} sessions)</h4><div class="trend-chart">${trendSVG(points)}</div>` : '';
     return `<div class="details ${open ? '' : 'hidden'}" id="details-${ex.id}">
       <h4>Target</h4>
@@ -1669,6 +1891,17 @@
     </div>`;
   }
 
+  function jumpIntroHTML(){
+    const info = phaseWeekInfo(getSelectedDateStr());
+    const wk = info.total ? `week ${Math.min(info.week, info.total)} of ${info.total}` : `week ${info.week}`;
+    return `<div class="card jump-intro">
+      <span class="card-tag">Optional · Explosive Training</span>
+      <div class="card-head"><span class="card-name">Phase ${info.p.n} · ${info.p.name}</span><span class="card-badge">${wk}</span></div>
+      <p class="card-blurb">${info.p.goal}</p>
+      <p class="card-blurb">Skipping this day never affects your streak. Land on the floor in sneakers, not on the mattress. If your legs are still very sore from Saturday, do half the sets.</p>
+    </div>`;
+  }
+
   function renderCards(){
     const day = SCHEDULE[selectedIndex];
     let html = catchUpBannerHTML();
@@ -1681,7 +1914,7 @@
       const fillBtn = (!locked && hasAnyHistory(day.type))
         ? `<button class="fill-all-btn" type="button" data-action="fillall" data-day="${day.type}">↻ Fill all weights from last time</button>`
         : '';
-      html += fillBtn + prepCardHTML(day.type) + list.map(ex => cardHTML(ex, locked)).join('');
+      html += fillBtn + (day.type === 'jump' ? jumpIntroHTML() : '') + prepCardHTML(day.type) + list.map(ex => cardHTML(ex, locked)).join('');
     }
     cardListEl.innerHTML = html;
   }
@@ -1740,6 +1973,7 @@
   });
 
   function renderAll(){
+    applyPhase(todayStr());
     const res = checkBadges();
     currentStreak = res.streak;
     currentLifetime = res.lifetime;
@@ -1750,6 +1984,7 @@
     renderCards();
     updateStats();
     renderStreakPage();
+    renderJumpTest();
   }
 
   function showPage(page){
@@ -1851,7 +2086,7 @@
         }
       }
 
-      const wasComplete = isDayComplete(ld, day.type);
+      const wasComplete = isFullyLogged(ld, day.type);
       const oldPR = computePR(exId, ex);
       const wasAllDone = sets.every(s => s.done);
       sets[idx].done = !sets[idx].done;
@@ -1865,7 +2100,7 @@
       const card = document.querySelector(`.card[data-card="${exId}"]`);
       card.classList.toggle('stamped', sets.every(s => s.done));
       persist();
-      const dayJustCompleted = !wasComplete && isDayComplete(ld, day.type);
+      const dayJustCompleted = !wasComplete && isFullyLogged(ld, day.type);
       if(sets[idx].done){
         primeAudio();
         markSessionStarted(ld);
