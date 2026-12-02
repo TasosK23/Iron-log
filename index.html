@@ -465,7 +465,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.02.8';
+  const APP_VERSION = '2026.12.02.9';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1631,9 +1631,24 @@
     modalBodyEl.innerHTML = rows;
     dayModal.classList.remove('hidden');
   }
-  document.getElementById('calPrev').addEventListener('click', () => shiftCalMonth(-1));
-  document.getElementById('calNext').addEventListener('click', () => shiftCalMonth(1));
-  document.getElementById('calToday').addEventListener('click', () => shiftCalMonth(-calOffset));
+  // Fire on the touch itself: after a swipe the page can still be drifting slightly,
+  // and Android then swallows the first tap's click (it only stops the scroll).
+  function onTap(el, fn){
+    let down = null, lastFire = 0;
+    el.addEventListener('pointerdown', (e) => { down = {x:e.clientX, y:e.clientY, t:Date.now()}; });
+    el.addEventListener('pointerup', (e) => {
+      if(!down) return;
+      const moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y);
+      const quick = Date.now() - down.t < 700;
+      down = null;
+      if(moved < 12 && quick){ lastFire = Date.now(); fn(); }
+    });
+    el.addEventListener('pointercancel', () => { down = null; });
+    el.addEventListener('click', () => { if(Date.now() - lastFire > 500) fn(); });
+  }
+  onTap(document.getElementById('calPrev'), () => shiftCalMonth(-1));
+  onTap(document.getElementById('calNext'), () => shiftCalMonth(1));
+  onTap(document.getElementById('calToday'), () => { if(calOffset !== 0) shiftCalMonth(-calOffset); });
   let calTouch0 = null;
   document.getElementById('calSwipe').addEventListener('touchstart', (e) => {
     calTouch0 = e.touches.length === 1 ? {x:e.touches[0].clientX, y:e.touches[0].clientY} : null;
