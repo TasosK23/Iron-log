@@ -444,7 +444,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.02.3';
+  const APP_VERSION = '2026.12.02.4';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -661,11 +661,11 @@
       muscle:'Hamstrings, glutes, lower back',
       how:['Dumbbells in front of your thighs, a slight knee bend held constant.','Hinge at the hips, pushing them back as the weights slide down your legs.','Stop at a deep hamstring stretch, then drive your hips forward to stand.'],
       tip:"This is a hip hinge, not a squat — your knees barely bend throughout."},
-    {id:'single_leg_curl', day:['legsA','legsB'], tag:'Legs', name:'Single-Leg Prone DB Leg Curl', sets:3, rest:60, badge:'3×10–12/leg', type:'weight', targets:[10,10,'F'],
-      blurb:"Swapped from the two-feet version since pinching a dumbbell between both feet was genuinely unstable — resting it behind one ankle at a time is far more secure, same hamstring knee-flexion function.",
-      muscle:'Hamstrings (knee flexion emphasis)',
-      how:['Lie face down, resting a dumbbell behind one ankle so it sits against your heel/Achilles, foot flexed to hold it in place.','Keeping your hips pressed into the floor, curl that heel up toward your glute.','Lower back down slowly, complete all reps on one side, then switch legs.'],
-      tip:'Flexing your foot — toes pulled up toward your shin — is what locks the dumbbell in place. Pointed toes let it slide right off.'},
+    {id:'single_leg_curl', day:['legsA','legsB'], tag:'Legs', name:'Hamstring Walkout', sets:3, rest:60, badge:'3×8–10', type:'bodyweight', targets:[8,8,'F'],
+      blurb:'Hamstring curl you can do on the mat with no equipment. When 10 reps are easy, do it on one leg (reps per leg).',
+      muscle:'Hamstrings (knee flexion), glutes',
+      how:['Lie on your back on the mat, knees bent, feet flat near your glutes.','Lift your hips into a bridge so your body is straight from shoulders to knees.','Keeping your hips up, take small heel steps away from you until your legs are almost straight (about 4 steps).','Walk your heels back in to the start. That is 1 rep. Keep your hips up the whole set.'],
+      tip:'Your hips dropping means the set is over. Smaller steps make it harder because your hamstrings work longer. Progress: one leg at a time.'},
     {id:'reverse_lunge', day:['legsB'], tag:'Legs', name:'Reverse Lunge', sets:3, rest:90, badge:'3×8–12/leg', type:'weight', targets:[10,10,'F'],
       blurb:"Swapped in for Bulgarian Split Squat since that needs an elevated surface for your rear foot — this trains the same unilateral quad/glute pattern with just floor space.",
       muscle:'Quads, glutes (unilateral)',
