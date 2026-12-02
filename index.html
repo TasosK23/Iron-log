@@ -421,6 +421,16 @@
   </div>
 </div>
 
+<div class="modal-overlay hidden" id="phaseModal">
+  <div class="modal-card" style="text-align:center;">
+    <div style="font-size:38px;">🚀</div>
+    <h3 style="font-family:'Oswald',sans-serif; font-size:21px; margin:6px 0 2px;" id="phaseModalTitle"></h3>
+    <p style="color:var(--text-muted); font-size:12.5px; margin:0 0 12px;" id="phaseModalGoal"></p>
+    <div id="phaseModalList" style="text-align:left;"></div>
+    <button class="backup-btn" id="phaseModalClose" type="button" style="width:100%; margin-top:16px;">Let's go 🔥</button>
+  </div>
+</div>
+
 <div class="modal-overlay hidden" id="missModal">
   <div class="modal-card" style="text-align:center;">
     <h3 style="font-family:'Oswald',sans-serif; font-size:19px; margin:0 0 6px;" id="missModalTitle">You missed a day</h3>
@@ -434,7 +444,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.02.1';
+  const APP_VERSION = '2026.12.02.2';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -2220,6 +2230,7 @@
     persist();
     modal.classList.add('hidden');
     renderAll();
+    checkPhaseNotice();
   }
   document.getElementById('missSickBtn').addEventListener('click', () => saveMissReason('sick'));
   document.getElementById('missInjuredBtn').addEventListener('click', () => saveMissReason('injured'));
@@ -2233,7 +2244,37 @@
       persist();
     }
     modal.classList.add('hidden');
+    checkPhaseNotice();
   });
+
+  const PHASE_NEWS = {
+    2: ['Chair Drop Jump and Single-Leg Vertical Hop join Sunday.','Skater bounds, pogo hops and shuffle bursts get more reps.'],
+    3: ['Light-DB Jump Squat joins Sunday.','More reps on most jumps. Every rep is maximal.'],
+    4: ['Tournament window: about half the jump reps, same max effort.','Skip the Sunday jump day in any week you play 2+ games.'],
+    5: ['Back to full jump volume to keep raising your vertical.','Retest your jump this week to see how far you came.'],
+  };
+  function checkPhaseNotice(){
+    if(todayStr() < JUMP_PHASES[0].from) return;
+    const p = currentPhase(todayStr());
+    if(!data._meta) data._meta = {bestStreak:0};
+    if(data._meta.phaseSeen === undefined){ data._meta.phaseSeen = p.n; persist(); return; }
+    if(p.n <= data._meta.phaseSeen) return;
+    if(!document.getElementById('missModal').classList.contains('hidden')) return;
+    document.getElementById('phaseModalTitle').textContent = `Phase ${p.n}: ${p.name} starts`;
+    document.getElementById('phaseModalGoal').textContent = p.goal;
+    document.getElementById('phaseModalList').innerHTML = (PHASE_NEWS[p.n] || [])
+      .map(t => `<div class="modal-row"><span>${t}</span></div>`).join('');
+    document.getElementById('phaseModal').dataset.phase = p.n;
+    document.getElementById('phaseModal').classList.remove('hidden');
+  }
+  function closePhaseNotice(){
+    const m = document.getElementById('phaseModal');
+    data._meta.phaseSeen = Number(m.dataset.phase) || currentPhase(todayStr()).n;
+    persist();
+    m.classList.add('hidden');
+  }
+  document.getElementById('phaseModalClose').addEventListener('click', closePhaseNotice);
+  document.getElementById('phaseModal').addEventListener('click', (e) => { if(e.target.id === 'phaseModal') closePhaseNotice(); });
 
   async function init(){
     try{
@@ -2248,6 +2289,7 @@
     document.getElementById('versionTag').textContent = APP_VERSION;
     renderAll();
     checkForMissedDayPrompt();
+    checkPhaseNotice();
     checkForUpdate();
     setInterval(checkForUpdate, 3*60*1000);
 
@@ -2259,6 +2301,7 @@
         selectedIndex = todayIndex();
         renderAll();
         checkForMissedDayPrompt();
+        checkPhaseNotice();
       }
     }
     document.addEventListener('visibilitychange', () => {
