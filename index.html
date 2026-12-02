@@ -62,6 +62,18 @@
   .cal-section{ padding:6px 20px 4px; }
   .cal-title{ font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--text-muted); margin:0 0 8px; }
   .cal-grid{ display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; }
+  .cal-nav{ display:flex; align-items:center; justify-content:space-between; margin:0 0 8px; }
+  .cal-nav .cal-title{ margin:0; }
+  .cal-arrow{ width:34px; height:28px; border-radius:9px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:18px; line-height:1; cursor:pointer; }
+  .cal-arrow:disabled{ opacity:.3; }
+  .cal-swipe{ touch-action:pan-y; overflow:hidden; }
+  .cal-swipe.slide-l #calGrid{ animation:calInL .28s var(--ease-out, ease-out); }
+  .cal-swipe.slide-r #calGrid{ animation:calInR .28s var(--ease-out, ease-out); }
+  @keyframes calInL{ from{ transform:translateX(40px); opacity:0; } to{ transform:none; opacity:1; } }
+  @keyframes calInR{ from{ transform:translateX(-40px); opacity:0; } to{ transform:none; opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ .cal-swipe.slide-l #calGrid, .cal-swipe.slide-r #calGrid{ animation:none; } }
+  .cal-today{ display:block; margin:8px auto 0; background:none; border:1px solid var(--border); color:var(--accent); border-radius:999px; padding:5px 14px; font-size:11.5px; cursor:pointer; }
+  .cal-cell.before{ background:transparent; border:1px dashed var(--border); color:var(--text-muted); opacity:.45; }
   .cal-cell{ aspect-ratio:1; border-radius:9px; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--text-muted); background:var(--surface); border:1px solid var(--border); cursor:pointer; transition:transform .15s var(--spring); }
   .cal-cell:active{ transform:scale(.92); }
   .cal-cell.done{ background:linear-gradient(135deg, var(--success), #2E9E70); border-color:transparent; color:#0F2B20; font-weight:600; }
@@ -294,9 +306,16 @@
       <p class="streak-start" id="currentStreakStartLine"></p>
     </div>
     <div class="cal-section">
-      <p class="cal-title" id="calTitle">Calendar</p>
-      <div class="cal-grid" id="calWeekdays"></div>
-      <div class="cal-grid" id="calGrid" style="margin-top:4px;"></div>
+      <div class="cal-nav">
+        <button class="cal-arrow" id="calPrev" type="button" aria-label="Previous month">‹</button>
+        <p class="cal-title" id="calTitle">Calendar</p>
+        <button class="cal-arrow" id="calNext" type="button" aria-label="Next month">›</button>
+      </div>
+      <div class="cal-swipe" id="calSwipe">
+        <div class="cal-grid" id="calWeekdays"></div>
+        <div class="cal-grid" id="calGrid" style="margin-top:4px;"></div>
+      </div>
+      <button class="cal-today hidden" id="calToday" type="button">Back to this month</button>
       <div class="cal-legend">
         <span><i class="cal-dot" style="background:var(--success)"></i>Completed</span>
         <span><i class="cal-dot" style="background:var(--surface-2)"></i>Rest day</span>
@@ -444,7 +463,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.02.6';
+  const APP_VERSION = '2026.12.02.7';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -837,6 +856,25 @@
   const streakFormattedEl = document.getElementById('streakFormatted');
   const streakStartLineEl = document.getElementById('streakStartLine');
   const calGridEl = document.getElementById('calGrid');
+  // Month calendar paging (swipe like Habit Log's week strip, or use the arrows)
+  let calOffset = 0;
+  const CAL_MAX_AHEAD = 1;
+  function calMinOffset(){
+    const sd = data._meta?.startDate || todayStr();
+    const [y, m] = sd.split('-').map(Number);
+    const now = new Date();
+    return (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth());
+  }
+  function shiftCalMonth(n){
+    const next = calOffset + n;
+    if(next < calMinOffset()){ showToast('That’s as far back as your log goes'); return; }
+    if(next > CAL_MAX_AHEAD){ showToast('That’s as far ahead as you can look'); return; }
+    calOffset = next;
+    renderStreakPage();
+    const sw = document.getElementById('calSwipe');
+    sw.classList.remove('slide-l','slide-r'); void sw.offsetWidth;
+    sw.classList.add(n > 0 ? 'slide-l' : 'slide-r');
+  }
   const weightBigEl = document.getElementById('weightBig');
   const weightSetsLineEl = document.getElementById('weightSetsLine');
   const greetingEl = document.getElementById('greeting');
@@ -1591,7 +1629,25 @@
     modalBodyEl.innerHTML = rows;
     dayModal.classList.remove('hidden');
   }
+  document.getElementById('calPrev').addEventListener('click', () => shiftCalMonth(-1));
+  document.getElementById('calNext').addEventListener('click', () => shiftCalMonth(1));
+  document.getElementById('calToday').addEventListener('click', () => shiftCalMonth(-calOffset));
+  let calTouch0 = null;
+  document.getElementById('calSwipe').addEventListener('touchstart', (e) => {
+    calTouch0 = e.touches.length === 1 ? {x:e.touches[0].clientX, y:e.touches[0].clientY} : null;
+  }, {passive:true});
+  document.getElementById('calSwipe').addEventListener('touchend', (e) => {
+    if(!calTouch0) return;
+    const t = e.changedTouches[0], dx = t.clientX - calTouch0.x, dy = t.clientY - calTouch0.y;
+    calTouch0 = null;
+    if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5){
+      calSwipeBlockClick = true; setTimeout(() => { calSwipeBlockClick = false; }, 350);
+      shiftCalMonth(dx < 0 ? 1 : -1);
+    }
+  }, {passive:true});
+  let calSwipeBlockClick = false;
   calGridEl.addEventListener('click', (e) => {
+    if(calSwipeBlockClick) return;
     const cell = e.target.closest('.cal-cell');
     if(!cell || !cell.dataset.date) return;
     showDayModal(cell.dataset.date);
@@ -1695,8 +1751,12 @@
 
     const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     const now = new Date();
-    const year = now.getFullYear(), month = now.getMonth();
+    const shown = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
+    const year = shown.getFullYear(), month = shown.getMonth();
     document.getElementById('calTitle').textContent = `${MONTH_NAMES[month]} ${year}`;
+    document.getElementById('calPrev').disabled = calOffset <= calMinOffset();
+    document.getElementById('calNext').disabled = calOffset >= CAL_MAX_AHEAD;
+    document.getElementById('calToday').classList.toggle('hidden', calOffset === 0);
 
     const firstOfMonth = new Date(year, month, 1);
     const daysInMonth = new Date(year, month+1, 0).getDate();
@@ -1717,7 +1777,9 @@
       const isToday = ds === todayDateStr;
       const isFuture = ds > todayDateStr;
       let cls = 'cal-cell';
-      if(type === 'jump'){
+      if(data._meta?.startDate && ds < data._meta.startDate && !isFullyLogged(ds, type)){
+        cls += ' before';
+      } else if(type === 'jump'){
         cls += isFullyLogged(ds, type) ? ' done' : (isToday ? ' pending' : ' rest');
       } else if(isToday){
         cls += isDayComplete(ds, type) ? ' done' : ' pending';
@@ -2299,6 +2361,7 @@
       if(nowStr !== lastKnownDate){
         lastKnownDate = nowStr;
         selectedIndex = todayIndex();
+        calOffset = 0;
         renderAll();
         checkForMissedDayPrompt();
         checkPhaseNotice();
