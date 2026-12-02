@@ -444,7 +444,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.02.4';
+  const APP_VERSION = '2026.12.02.5';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -454,7 +454,7 @@
   // Dates are the first day of each phase. Edit these if the tournament date changes.
   const JUMP_PHASES = [
     {n:1, name:'Foundation', from:'2026-12-01', goal:'Learn to land softly and let your tendons adapt. Volume is low on purpose — do not rush this phase.'},
-    {n:2, name:'Build',      from:'2026-12-28', goal:'Chair drop jumps and single-leg hops join. Reactive power starts to climb.'},
+    {n:2, name:'Build',      from:'2026-12-28', goal:'Rebound jumps and single-leg hops join. Reactive power starts to climb.'},
     {n:3, name:'Power',      from:'2027-02-15', goal:'Light-dumbbell jumps join. Every rep is maximal — quality over quantity.'},
     {n:4, name:'Peak & In-Season', from:'2027-03-22', goal:'Tournament window (April–May). About half the reps, same max effort, so you stay springy for games. Skip the Sunday jump day in any week you play 2+ games.'},
     {n:5, name:'Next Block', from:'2027-06-07', goal:'Back to full volume to keep pushing your vertical up.'},
@@ -589,7 +589,7 @@
       blurb:'Loads the bicep at full stretch — among the most effective curl variations studied.',
       muscle:'Biceps, long head, full stretch',
       how:['Stand with your back flat against a wall, then walk your feet about one step forward so your body leans back slightly.','Let your arms hang straight down beside your thighs, slightly behind your body. Start palms facing in.','Curl up, turning your palms up as you go, with your elbows pointing at the floor the whole time.','Lower all the way to a full stretch at the bottom. Your hands can drift outward a little; that is your natural elbow angle.'],
-      tip:"The dead hang at the bottom is the whole point of this variation — don't cut it short. No wall free? Sit on a chair with a backrest and let your arms hang beside it."},
+      tip:"The dead hang at the bottom is the whole point of this variation — don't cut it short."},
     {id:'hammer_curl', day:['pull'], tag:'Biceps', name:'Hammer Curl', sets:3, rest:60, badge:'3×10–12', type:'weight', targets:[10,10,'F'],
       blurb:'Hits the brachialis and forearms, adding width under the biceps.',
       muscle:'Brachialis, brachioradialis (forearms), biceps',
@@ -690,19 +690,19 @@
       muscle:'Quads, glutes, calves (concentric power, no stretch reflex)',
       how:['Squat down until your thighs are about parallel and hold still for 2 seconds.','Without any dip or bounce, explode straight up as high as you can, arms driving.','Land softly, reset, and repeat.'],
       tip:'The pause removes the spring, so all the height comes from raw muscle power. It is also gentler on your legs the day after leg day.'},
-    {id:'drop_jump', day:['jump'], tag:'Reactive', name:'Chair Drop Jump', sets:3, rest:75, setSecs:15, badge:'3×4', type:'bodyweight', targets:[4,4,4],
+    {id:'drop_jump', day:['jump'], tag:'Reactive', name:'Rebound Jumps', sets:3, rest:75, setSecs:15, badge:'3×4', type:'bodyweight', targets:[4,4,4],
       since:{jump:'2026-12-28'}, prefill:true, noPR:true, unitSuffix:'',
-      baseBlurb:'Trains your legs to rebound off the floor fast. Push the chair against a wall and only ever step OFF it.',
+      baseBlurb:'Back-to-back max jumps with the shortest possible ground contact. Trains your legs to bounce off the floor fast, like a second jump for a rebound.',
       blurb:'',
       phases:{
-        2:{t:[4,4,4], cue:'Build: step off the chair, land on both feet, and jump straight back up the instant you touch down.'},
-        3:{t:[5,5,5], cue:'Power: aim to leave the ground almost as soon as you land, and reach higher than your normal jump.'},
-        4:{t:[3,3,3], cue:'In-season: 3 reps, crisp and fast.'},
+        2:{t:[4,4,4], cue:'Build: 4 jumps in a row. Land and explode straight back up the instant your feet touch the floor.'},
+        3:{t:[5,5,5], cue:'Power: 5 in a row, every one as high as the first. Floor contact as short as you can make it.'},
+        4:{t:[3,3,3], cue:'In-season: 3 in a row, crisp and fast.'},
         5:{t:[5,5,5], cue:'Next block: full volume again.'},
       },
       muscle:'Quads, glutes, calves, Achilles tendon (fast stretch-shortening cycle)',
-      how:['Stand on a sturdy chair seat (about 40 cm) pushed against a wall. If that feels too high at first, use a lower step.','Step off, do not jump off, and land on both feet on the floor.','The moment you land, jump straight up as high and as fast as you can.','Step back up, reset, repeat. Never jump ONTO the chair.'],
-      tip:'Think hot floor: minimal time on the ground. If you sink into a deep squat on landing, the drop is too high or you are tired. Stop the set.'},
+      how:['Stand on the hard floor in shoes, feet hip-width.','Do a max jump with a fast arm swing (stop it at face height because of the ceiling).','Land on the balls of your feet with only a slight knee bend and bounce straight back up as fast and high as you can.','Repeat for the reps shown without pausing, then rest.'],
+      tip:'Think hot floor: as little time on the ground as possible. If you sink into a deep squat on landing or your jumps get lower, stop the set.'},
     {id:'sl_hop', day:['jump'], tag:'Explosive', name:'Single-Leg Vertical Hop', sets:3, rest:60, setSecs:20, badge:'3×4/leg', type:'bodyweight', targets:[4,4,4],
       since:{jump:'2026-12-28'}, prefill:true, noPR:true, unitSuffix:'/leg',
       baseBlurb:'Layups and most dunks come off one foot. Reps are per leg: do the right leg, then the left, per set.',
@@ -2248,7 +2248,7 @@
   });
 
   const PHASE_NEWS = {
-    2: ['Chair Drop Jump and Single-Leg Vertical Hop join Sunday.','Skater bounds, pogo hops and shuffle bursts get more reps.'],
+    2: ['Rebound Jumps and Single-Leg Vertical Hop join Sunday.','Skater bounds, pogo hops and shuffle bursts get more reps.'],
     3: ['Light-DB Jump Squat joins Sunday.','More reps on most jumps. Every rep is maximal.'],
     4: ['Tournament window: about half the jump reps, same max effort.','Skip the Sunday jump day in any week you play 2+ games.'],
     5: ['Back to full jump volume to keep raising your vertical.','Retest your jump this week to see how far you came.'],
