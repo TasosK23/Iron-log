@@ -66,7 +66,7 @@
   .cal-nav .cal-title{ margin:0; }
   .cal-arrow{ width:34px; height:28px; border-radius:9px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:18px; line-height:1; cursor:pointer; }
   .cal-arrow:disabled{ opacity:.3; }
-  .cal-swipe{ touch-action:pan-y; overflow:hidden; }
+  .cal-swipe{ touch-action:pan-y; overflow:hidden; padding:12px; margin:-12px; }
   .cal-swipe.slide-l #calGrid{ animation:calInL .28s var(--ease-out, ease-out); }
   .cal-swipe.slide-r #calGrid{ animation:calInR .28s var(--ease-out, ease-out); }
   @keyframes calInL{ from{ transform:translateX(40px); opacity:0; } to{ transform:none; opacity:1; } }
@@ -527,7 +527,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.5';
+  const APP_VERSION = '2026.12.03.6';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
