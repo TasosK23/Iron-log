@@ -258,6 +258,18 @@
     .modal-overlay:not(.hidden) .modal-card{ animation: sheetUp .42s var(--spring); }
   }
   @keyframes fadeIn{ from{ opacity:0; } to{ opacity:1; } }
+  #dayModal{ align-items:center; padding:20px; }
+  #dayModal .modal-card{ max-width:440px; max-height:78vh; border-radius:22px; border:1px solid var(--border); padding:18px 18px 14px; box-shadow:0 18px 48px rgba(0,0,0,.45), var(--machined); }
+  #dayModal .modal-head{ align-items:flex-start; margin-bottom:12px; }
+  #dayModal .modal-head h3{ font-size:20px; line-height:1.15; }
+  #dayModal .modal-sub{ display:block; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.4px; color:var(--text-muted); margin-top:4px; text-transform:uppercase; }
+  #dayModal .modal-sub.ok{ color:var(--success); }
+  #dayModal .modal-close{ width:36px; height:36px; font-size:15px; flex:none; }
+  #dayModal .modal-row{ padding:9px 0; align-items:baseline; }
+  @media (prefers-reduced-motion: no-preference){ #dayModal:not(.hidden) .modal-card{ animation: popIn .3s var(--spring); } }
+  @keyframes popIn{ from{ transform:scale(.92); opacity:0; } to{ transform:none; opacity:1; } }
+  .cal-cell.flash{ animation: calFlash 1.6s ease; }
+  @keyframes calFlash{ 0%,100%{ box-shadow:none; } 25%,60%{ box-shadow:0 0 0 3px var(--gold), 0 0 18px rgba(255,203,107,.6); } }
   @keyframes sheetUp{ from{ transform:translateY(48px); opacity:.5; } to{ transform:none; opacity:1; } }
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
@@ -469,7 +481,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.1';
+  const APP_VERSION = '2026.12.03.2';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1584,7 +1596,11 @@
   function showDayModal(dateStr){
     const log = data[dateStr];
     const dateObj = new Date(dateStr + 'T00:00:00');
-    modalTitleEl.textContent = dateObj.toLocaleDateString(undefined, {weekday:'long', month:'short', day:'numeric', year:'numeric'});
+    const dType = getScheduleTypeForDate(dateObj);
+    const dTitle = dateObj.toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short', year:'numeric'});
+    const dDone = dType !== 'rest' && isFullyLogged(dateStr, dType);
+    const dLabel = (dType === 'jump' && dateStr < '2026-12-06') ? 'Rest Day' : (DAY_TITLE[dType] || '').replace(' (Optional)', '');
+    modalTitleEl.innerHTML = `${dTitle}<span class="modal-sub${dDone ? ' ok' : ''}">${dLabel}${dDone ? ' · ✓ Completed' : ''}</span>`;
     let rows = '';
     if(log){
       rows = Object.entries(log).map(([exId, sets]) => {
@@ -1593,9 +1609,14 @@
         const done = sets.filter(s => s.done);
         if(!done.length) return '';
         let summary;
-        if(ex.type==='weight') summary = done.map(s => `${s.weight||0}kg×${s.reps||0}`).join(', ');
-        else if(ex.type==='bodyweight') summary = done.map(s => `${s.reps||0}`).join(', ') + ' reps';
-        else summary = done.map(s => `${s.seconds||0}s`).join(', ');
+        if(ex.type==='weight'){
+          const ws = [...new Set(done.map(s => String(s.weight||0)))];
+          summary = ws.length === 1
+            ? `${ws[0]} kg · ${done.map(s => s.reps||0).join(' / ')}`
+            : done.map(s => `${s.weight||0}×${s.reps||0}`).join(' / ');
+        }
+        else if(ex.type==='bodyweight') summary = done.map(s => `${s.reps||0}`).join(' / ');
+        else summary = done.map(s => `${s.seconds||0}s`).join(' / ');
         return `<div class="modal-row"><span>${ex.name}</span><span class="modal-vals">${summary}</span></div>`;
       }).filter(Boolean).join('');
     }
@@ -1633,7 +1654,37 @@
       rows += `<p class="modal-empty">Finished a day late, on ${onLabel}.</p>`;
     }
     modalBodyEl.innerHTML = rows;
+    if(dayModal.classList.contains('hidden')){
+      try{ history.pushState({ironModal:'day'}, ''); }catch(e){}
+    }
     dayModal.classList.remove('hidden');
+  }
+  function closeDayModal(){
+    if(dayModal.classList.contains('hidden')) return;
+    if(history.state && history.state.ironModal === 'day'){ history.back(); }
+    else dayModal.classList.add('hidden');
+  }
+  window.addEventListener('popstate', () => {
+    if(!dayModal.classList.contains('hidden')) dayModal.classList.add('hidden');
+  });
+  // Vault: jump the calendar to the chosen day, highlight it, then open it
+  function goToCalendarDay(ds){
+    const [y, m] = ds.split('-').map(Number);
+    const now = new Date();
+    const off = (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth());
+    if(off >= calMinOffset() && off <= CAL_MAX_AHEAD && off !== calOffset){
+      const dir = off > calOffset ? 1 : -1;
+      calOffset = off;
+      renderStreakPage();
+      const sw = document.getElementById('calSwipe');
+      sw.classList.remove('slide-l','slide-r'); void sw.offsetWidth;
+      sw.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
+    }
+    const cell = calGridEl.querySelector(`.cal-cell[data-date="${ds}"]`);
+    if(!cell){ showDayModal(ds); return; }
+    document.querySelector('.cal-section').scrollIntoView({behavior:'smooth', block:'start'});
+    cell.classList.remove('flash'); void cell.offsetWidth; cell.classList.add('flash');
+    setTimeout(() => showDayModal(ds), 650);
   }
   // Fire on the touch itself: after a swipe the page can still be drifting slightly,
   // and Android then swallows the first tap's click (it only stops the scroll).
@@ -1673,9 +1724,9 @@
     if(!cell || !cell.dataset.date) return;
     showDayModal(cell.dataset.date);
   });
-  modalCloseEl.addEventListener('click', () => dayModal.classList.add('hidden'));
+  modalCloseEl.addEventListener('click', closeDayModal);
   document.getElementById('vaultDateInput').addEventListener('change', (e) => {
-    if(e.target.value) showDayModal(e.target.value);
+    if(e.target.value) goToCalendarDay(e.target.value);
   });
 
   const resetModal = document.getElementById('resetModal');
@@ -1723,7 +1774,7 @@
     persist();
     renderAll();
   });
-  dayModal.addEventListener('click', (e) => { if(e.target === dayModal) dayModal.classList.add('hidden'); });
+  dayModal.addEventListener('click', (e) => { if(e.target === dayModal) closeDayModal(); });
 
   function formatDuration(days){
     if(days <= 0) return '0 days';
