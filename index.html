@@ -272,6 +272,16 @@
   #pickModal .modal-card{ max-width:420px; border-radius:22px; border:1px solid var(--border); padding:18px 18px 16px; box-shadow:0 18px 48px rgba(0,0,0,.45), var(--machined); }
   #pickModal .modal-close{ width:36px; height:36px; font-size:15px; }
   @media (prefers-reduced-motion: no-preference){ #pickModal:not(.hidden) .modal-card{ animation: popIn .3s var(--spring); } }
+  .pick-back{ width:62px; height:30px; border-radius:9px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:12px; cursor:pointer; }
+  .pick-back.invisible{ visibility:hidden; }
+  .pick-list{ display:grid; gap:8px; }
+  .pick-list.years{ grid-template-columns:repeat(2, 1fr); }
+  .pick-list.months{ grid-template-columns:repeat(3, 1fr); }
+  .pick-list.days{ grid-template-columns:repeat(7, 1fr); gap:6px; }
+  .pick-opt{ padding:16px 6px; border-radius:12px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-family:'Oswald',sans-serif; font-size:16px; letter-spacing:.5px; cursor:pointer; }
+  .pick-opt.is-now{ border-color:var(--gold); color:var(--gold); }
+  .pick-opt:disabled{ opacity:.3; cursor:default; }
+  .pick-opt:active:not(:disabled){ transform:scale(.95); }
   .pick-day{ aspect-ratio:1; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-family:'JetBrains Mono',monospace; font-size:12px; cursor:pointer; padding:0; }
   .pick-day.is-today{ border-color:var(--gold); color:var(--gold); }
   .pick-day.blank{ visibility:hidden; }
@@ -449,12 +459,12 @@
       <button class="modal-close" id="pickClose" type="button">✕</button>
     </div>
     <div class="cal-nav">
-      <button class="cal-arrow" id="pickPrev" type="button" aria-label="Previous month">‹</button>
+      <button class="pick-back" id="pickBack" type="button">‹ Back</button>
       <p class="cal-title" id="pickTitle"></p>
-      <button class="cal-arrow" id="pickNext" type="button" aria-label="Next month">›</button>
+      <span style="width:62px;"></span>
     </div>
     <div class="cal-grid" id="pickWeekdays"></div>
-    <div class="cal-grid" id="pickGrid" style="margin-top:4px;"></div>
+    <div id="pickGrid" style="margin-top:4px;"></div>
   </div>
 </div>
 
@@ -516,7 +526,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.3';
+  const APP_VERSION = '2026.12.03.4';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1713,29 +1723,56 @@
   });
   // Themed date picker for the Vault (matches the app instead of the phone's picker)
   const pickModal = document.getElementById('pickModal');
-  let pickOffset = 0;
-  function renderPicker(){
+  // Step-by-step: year -> month -> day
+  let pickStep = 'year', pickYear = 0, pickMonth = 0;
+  const PICK_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function pickRange(){
+    const sd = data._meta?.startDate || todayStr();
+    const [sy, sm] = sd.split('-').map(Number);
     const now = new Date();
-    const shown = new Date(now.getFullYear(), now.getMonth() + pickOffset, 1);
-    const y = shown.getFullYear(), m = shown.getMonth();
-    document.getElementById('pickTitle').textContent = shown.toLocaleDateString(undefined, {month:'long', year:'numeric'});
-    document.getElementById('pickPrev').disabled = pickOffset <= calMinOffset();
-    document.getElementById('pickNext').disabled = pickOffset >= CAL_MAX_AHEAD;
-    document.getElementById('pickWeekdays').innerHTML = ['MON','TUE','WED','THU','FRI','SAT','SUN']
-      .map(l => `<div style="text-align:center; font-family:'JetBrains Mono',monospace; font-size:8.5px; color:var(--text-muted);">${l}</div>`).join('');
-    const lead = jsToScheduleIndex(new Date(y, m, 1).getDay());
-    const dim = new Date(y, m+1, 0).getDate();
-    const t = todayStr();
-    let html = '';
-    for(let i=0; i<lead; i++) html += `<button class="pick-day blank" tabindex="-1"></button>`;
-    for(let d=1; d<=dim; d++){
-      const ds = new Date(y, m, d).toLocaleDateString('en-CA');
-      html += `<button type="button" class="pick-day${ds===t?' is-today':''}" data-date="${ds}">${d}</button>`;
+    const max = new Date(now.getFullYear(), now.getMonth() + CAL_MAX_AHEAD, 1);
+    return {min: sy*12 + (sm-1), max: max.getFullYear()*12 + max.getMonth()};
+  }
+  function renderPicker(){
+    const r = pickRange();
+    const now = new Date();
+    const titleEl = document.getElementById('pickTitle');
+    const grid = document.getElementById('pickGrid');
+    const wk = document.getElementById('pickWeekdays');
+    document.getElementById('pickBack').classList.toggle('invisible', pickStep === 'year');
+    wk.innerHTML = '';
+    if(pickStep === 'year'){
+      titleEl.textContent = 'Choose a year';
+      let html = '';
+      for(let y = Math.floor(r.min/12); y <= Math.floor(r.max/12); y++){
+        html += `<button type="button" class="pick-opt${y===now.getFullYear()?' is-now':''}" data-year="${y}">${y}</button>`;
+      }
+      grid.innerHTML = `<div class="pick-list years">${html}</div>`;
+    } else if(pickStep === 'month'){
+      titleEl.textContent = `${pickYear} · choose a month`;
+      grid.innerHTML = `<div class="pick-list months">${PICK_MONTHS.map((mn, i) => {
+        const k = pickYear*12 + i;
+        const isNow = pickYear === now.getFullYear() && i === now.getMonth();
+        return `<button type="button" class="pick-opt${isNow?' is-now':''}" data-month="${i}" ${k < r.min || k > r.max ? 'disabled' : ''}>${mn}</button>`;
+      }).join('')}</div>`;
+    } else {
+      titleEl.textContent = new Date(pickYear, pickMonth, 1).toLocaleDateString(undefined, {month:'long', year:'numeric'});
+      wk.innerHTML = ['MON','TUE','WED','THU','FRI','SAT','SUN']
+        .map(l => `<div style="text-align:center; font-family:'JetBrains Mono',monospace; font-size:8.5px; color:var(--text-muted);">${l}</div>`).join('');
+      const lead = jsToScheduleIndex(new Date(pickYear, pickMonth, 1).getDay());
+      const dim = new Date(pickYear, pickMonth+1, 0).getDate();
+      const t = todayStr();
+      let html = '';
+      for(let i=0; i<lead; i++) html += `<button class="pick-day blank" tabindex="-1"></button>`;
+      for(let d=1; d<=dim; d++){
+        const ds = new Date(pickYear, pickMonth, d).toLocaleDateString('en-CA');
+        html += `<button type="button" class="pick-day${ds===t?' is-today':''}" data-date="${ds}">${d}</button>`;
+      }
+      grid.innerHTML = `<div class="pick-list days">${html}</div>`;
     }
-    document.getElementById('pickGrid').innerHTML = html;
   }
   function openPicker(){
-    pickOffset = calOffset;
+    pickStep = 'year';
     renderPicker();
     try{ history.pushState({ironModal:'pick'}, ''); }catch(e){}
     pickModal.classList.remove('hidden');
@@ -1777,6 +1814,9 @@
       if(moved < 12 && quick){ lastFire = Date.now(); fn(); }
     });
     el.addEventListener('pointercancel', () => { down = null; });
+    // Already handled on pointerup: cancel the follow-up click so it can't land on
+    // whatever is underneath once this button hides or moves.
+    el.addEventListener('touchend', (e) => { if(Date.now() - lastFire < 400) e.preventDefault(); }, {passive:false});
     el.addEventListener('click', () => { if(Date.now() - lastFire > 500) fn(); });
   }
   onTap(document.getElementById('calPrev'), () => shiftCalMonth(-1));
@@ -1785,9 +1825,15 @@
   document.getElementById('vaultPickBtn').addEventListener('click', openPicker);
   document.getElementById('pickClose').addEventListener('click', closePicker);
   pickModal.addEventListener('click', (e) => { if(e.target === pickModal) closePicker(); });
-  onTap(document.getElementById('pickPrev'), () => { if(pickOffset > calMinOffset()){ pickOffset--; renderPicker(); } });
-  onTap(document.getElementById('pickNext'), () => { if(pickOffset < CAL_MAX_AHEAD){ pickOffset++; renderPicker(); } });
+  onTap(document.getElementById('pickBack'), () => {
+    pickStep = pickStep === 'day' ? 'month' : 'year';
+    renderPicker();
+  });
   document.getElementById('pickGrid').addEventListener('click', (e) => {
+    const yb = e.target.closest('[data-year]');
+    if(yb){ pickYear = Number(yb.dataset.year); pickStep = 'month'; renderPicker(); return; }
+    const mb = e.target.closest('[data-month]');
+    if(mb && !mb.disabled){ pickMonth = Number(mb.dataset.month); pickStep = 'day'; renderPicker(); return; }
     const b = e.target.closest('.pick-day[data-date]');
     if(!b) return;
     const ds = b.dataset.date;
