@@ -285,6 +285,7 @@
   .pick-day{ aspect-ratio:1; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-family:'JetBrains Mono',monospace; font-size:12px; cursor:pointer; padding:0; }
   .pick-day.is-today{ border-color:var(--gold); color:var(--gold); }
   .pick-day.blank{ visibility:hidden; }
+  .pick-day:disabled{ opacity:.25; cursor:default; }
   .pick-day:active{ transform:scale(.92); }
   .vault-pick{ width:100%; margin-top:10px; padding:12px 14px; border-radius:14px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:14px; text-align:left; cursor:pointer; }
   .vault-pick:active{ transform:scale(.98); }
@@ -526,7 +527,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.4';
+  const APP_VERSION = '2026.12.03.5';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1730,8 +1731,7 @@
     const sd = data._meta?.startDate || todayStr();
     const [sy, sm] = sd.split('-').map(Number);
     const now = new Date();
-    const max = new Date(now.getFullYear(), now.getMonth() + CAL_MAX_AHEAD, 1);
-    return {min: sy*12 + (sm-1), max: max.getFullYear()*12 + max.getMonth()};
+    return {min: sy*12 + (sm-1), max: now.getFullYear()*12 + now.getMonth(), start: sd};
   }
   function renderPicker(){
     const r = pickRange();
@@ -1766,7 +1766,8 @@
       for(let i=0; i<lead; i++) html += `<button class="pick-day blank" tabindex="-1"></button>`;
       for(let d=1; d<=dim; d++){
         const ds = new Date(pickYear, pickMonth, d).toLocaleDateString('en-CA');
-        html += `<button type="button" class="pick-day${ds===t?' is-today':''}" data-date="${ds}">${d}</button>`;
+        const off = ds < r.start || ds > t;
+        html += `<button type="button" class="pick-day${ds===t?' is-today':''}" data-date="${ds}" ${off ? 'disabled' : ''}>${d}</button>`;
       }
       grid.innerHTML = `<div class="pick-list days">${html}</div>`;
     }
@@ -1835,7 +1836,7 @@
     const mb = e.target.closest('[data-month]');
     if(mb && !mb.disabled){ pickMonth = Number(mb.dataset.month); pickStep = 'day'; renderPicker(); return; }
     const b = e.target.closest('.pick-day[data-date]');
-    if(!b) return;
+    if(!b || b.disabled) return;
     const ds = b.dataset.date;
     closePicker();
     setTimeout(() => goToCalendarDay(ds), 120);
