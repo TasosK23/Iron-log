@@ -296,6 +296,8 @@
   .v-sec{ color:var(--success); }
   #dayModal .modal-row > span:first-child{ white-space:nowrap; }
   #dayModal .modal-vals .set{ white-space:nowrap; }
+  #dayModal .modal-vals .vgroup{ display:block; white-space:nowrap; }
+  #dayModal .modal-vals .vgroup + .vgroup{ margin-top:3px; }
   #dayModal .modal-vals .sep{ color:var(--text-muted); }
   .modal-empty b, .modal-empty .nobr{ white-space:nowrap; }
   .cal-cell.flash{ animation: calFlash 1.6s ease; }
@@ -527,7 +529,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.7';
+  const APP_VERSION = '2026.12.03.8';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1660,10 +1662,14 @@
         const R = v => `<span class="v-reps">${v||0}</span>`;
         if(ex.type==='weight'){
           usedKinds.add('kg'); usedKinds.add('reps');
-          const ws = [...new Set(done.map(s => String(s.weight||0)))];
-          summary = ws.length === 1
-            ? `<span class="set"><span class="v-kg">${ws[0]} kg</span><span class="sep"> · </span></span>` + done.map(s => `<span class="set">${R(s.reps)}</span>`).join(SEP)
-            : done.map(s => `<span class="set"><span class="v-kg">${s.weight||0}</span><span class="sep">×</span>${R(s.reps)}</span>`).join(SEP);
+          // Group consecutive sets with the same weight: one tidy line per weight
+          const groups = [];
+          done.forEach(s => {
+            const w = String(s.weight||0);
+            if(groups.length && groups[groups.length-1].w === w) groups[groups.length-1].reps.push(s.reps);
+            else groups.push({w, reps:[s.reps]});
+          });
+          summary = groups.map(g => `<span class="vgroup"><span class="v-kg">${g.w} kg</span><span class="sep"> · </span>${g.reps.map(R).join(SEP)}</span>`).join('');
         }
         else if(ex.type==='bodyweight'){ usedKinds.add('reps'); summary = done.map(s => `<span class="set">${R(s.reps)}</span>`).join(SEP); }
         else { usedKinds.add('sec'); summary = done.map(s => `<span class="set v-sec">${s.seconds||0}s</span>`).join(SEP); }
