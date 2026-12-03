@@ -163,6 +163,7 @@
   .same-weight-btn:active{ transform:scale(.98); }
   .fill-all-btn{ display:block; width:calc(100% - 40px); margin:0 20px 14px; background:rgba(255,203,107,.1); border:1px solid rgba(255,203,107,.6); color:var(--gold); font-family:'Inter',system-ui,sans-serif; font-size:12.5px; font-weight:600; padding:12px; border-radius:14px; cursor:pointer; }
   .fill-all-btn:active{ transform:scale(.98); }
+  .fill-all-btn.filled{ background:rgba(69,212,154,.14); border-color:var(--success); color:var(--success); }
 
   .weight-card{ text-align:center; }
   .weight-big{ font-family:'Oswald',sans-serif; font-weight:700; font-size:44px; color:var(--gold); line-height:1; margin:10px 0 2px; text-shadow:0 0 28px rgba(255,203,107,.35); }
@@ -535,7 +536,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.10';
+  const APP_VERSION = '2026.12.03.11';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1379,10 +1380,11 @@
 
   function fillAllFromLastSession(dayType){
     const list = EXERCISES.filter(e => e.day.includes(dayType) && e.type==='weight');
-    let filledAny = false;
+    let filledAny = false, filledCount = 0;
     list.forEach(ex => {
       const last = lastSessionSets(ex.id);
       if(!last) return;
+      filledCount++;
       const sets = ensureDate(logDate(), ex.id, ex);
       sets.forEach((s,i) => {
         const src = last[i] || last[last.length-1];
@@ -1394,6 +1396,11 @@
       persist();
       renderCards();
       updateStats();
+      showToast(`✓ Weights filled for ${filledCount} exercise${filledCount === 1 ? '' : 's'} from last time`);
+      const btn = document.querySelector('.fill-all-btn');
+      if(btn){ btn.classList.add('filled'); btn.textContent = '✓ Weights filled'; }
+    } else {
+      showToast('No previous weights to copy yet');
     }
   }
 
