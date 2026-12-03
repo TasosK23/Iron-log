@@ -529,7 +529,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.8';
+  const APP_VERSION = '2026.12.03.9';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1789,6 +1789,17 @@
     if(history.state && history.state.ironModal === 'pick') history.back();
     else pickModal.classList.add('hidden');
   }
+  // Popups use history entries for the phone's back button; never let the browser
+  // restore an old scroll position when they close.
+  try{ history.scrollRestoration = 'manual'; }catch(e){}
+  // The "home" spot for viewing days: whole calendar + Vault card on screen.
+  function frameCalendarAndVault(smooth){
+    const calTop = document.querySelector('.cal-section').getBoundingClientRect().top + window.scrollY;
+    const vault = document.querySelector('.vault-card');
+    const vaultBottom = vault.getBoundingClientRect().bottom + window.scrollY;
+    const target = Math.max(0, Math.min(vaultBottom - window.innerHeight + 16, calTop - 12));
+    window.scrollTo({top: target, behavior: smooth ? 'smooth' : 'auto'});
+  }
   // Vault: jump the calendar to the chosen day, highlight it, then open it
   function goToCalendarDay(ds){
     const [y, m] = ds.split('-').map(Number);
@@ -1804,12 +1815,7 @@
     }
     const cell = calGridEl.querySelector(`.cal-cell[data-date="${ds}"]`);
     if(!cell){ showDayModal(ds); return; }
-    // Frame the page so the whole calendar and the Vault card are on screen together
-    const calTop = document.querySelector('.cal-section').getBoundingClientRect().top + window.scrollY;
-    const vault = document.querySelector('.vault-card');
-    const vaultBottom = vault.getBoundingClientRect().bottom + window.scrollY;
-    const target = Math.max(0, Math.min(vaultBottom - window.innerHeight + 16, calTop - 12));
-    window.scrollTo({top: target, behavior: 'smooth'});
+    frameCalendarAndVault(true);
     cell.classList.remove('flash'); void cell.offsetWidth; cell.classList.add('flash');
     setTimeout(() => showDayModal(ds), 650);
   }
@@ -1870,6 +1876,7 @@
     if(calSwipeBlockClick) return;
     const cell = e.target.closest('.cal-cell');
     if(!cell || !cell.dataset.date) return;
+    frameCalendarAndVault(true);
     showDayModal(cell.dataset.date);
   });
   modalCloseEl.addEventListener('click', closeDayModal);
