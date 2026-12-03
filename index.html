@@ -130,6 +130,10 @@
   .day-pill.selected{ background:linear-gradient(150deg, var(--gold), var(--accent)); box-shadow:0 6px 18px rgba(255,138,61,.35); border-color:transparent; }
   .day-pill.selected .dname, .day-pill.selected .dtype{ color:var(--bg); }
   .day-pill:active{ transform:scale(.96); }
+  .day-pill{ position:relative; }
+  .day-pill.is-done{ border-color:var(--success); }
+  .day-pill .done-badge{ position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; background:var(--success); color:#0F2B20; font-size:12px; font-weight:800; line-height:20px; text-align:center; box-shadow:0 2px 8px rgba(69,212,154,.5); }
+  .today-chip.done-chip{ background:var(--success); color:#0F2B20; }
 
   .preview-banner{ margin:14px 20px 0; padding:10px 12px 10px 14px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; font-size:12px; color:var(--text-muted); display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .preview-banner button{ background:none; border:1px solid var(--gold); color:var(--gold); font-family:'Inter',system-ui,sans-serif; font-size:11px; padding:5px 11px; border-radius:999px; cursor:pointer; flex:none; }
@@ -465,7 +469,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.02.9';
+  const APP_VERSION = '2026.12.03.1';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1936,7 +1940,9 @@
       const offset = i - todayIdx;
       const dateObj = new Date();
       dateObj.setDate(dateObj.getDate() + offset);
-      return `<div class="${cls.join(' ')}" data-idx="${i}">
+      const pillDone = d.type !== 'rest' && offset <= 0 && isFullyLogged(dateObj.toLocaleDateString('en-CA'), d.type);
+      if(pillDone) cls.push('is-done');
+      return `<div class="${cls.join(' ')}" data-idx="${i}">${pillDone ? '<span class="done-badge" aria-label="Done">✓</span>' : ''}
         <span class="dnum">${dateObj.getDate()}</span>
         <span class="dname">${d.label}</span>
         <span class="dtype">${d.type.replace('legs','leg ')}</span>
@@ -1948,7 +1954,9 @@
     const day = SCHEDULE[selectedIndex];
     const title = DAY_TITLE[day.type];
     const isToday = selectedIndex === todayIndex();
-    const chip = isToday ? '<span class="today-chip">Today</span>'
+    const selDone = day.type !== 'rest' && getSelectedDateStr() <= todayStr() && isFullyLogged(getSelectedDateStr(), day.type);
+    const chip = selDone ? '<span class="today-chip done-chip">✓ Done</span>'
+      : isToday ? '<span class="today-chip">Today</span>'
       : (isCatchUpIndex(selectedIndex) ? '<span class="today-chip catchup-chip">Catch-up</span>' : '');
     dayTitleEl.innerHTML = `<h2>${title}</h2>${chip}`;
     if(day.type === 'rest'){
@@ -1966,7 +1974,10 @@
     const day = SCHEDULE[selectedIndex];
     if(isToday || day.type === 'rest'){ previewBannerEl.innerHTML = ''; return; }
     const catching = isCatchUpIndex(selectedIndex);
-    const msg = !catching
+    const selDs = getSelectedDateStr();
+    const msg = (!catching && selDs < todayStr() && isFullyLogged(selDs, day.type))
+      ? `${day.label}'s workout is done ✓ — viewing what you logged.`
+      : !catching
       ? `Previewing ${day.label} — logging only works on the actual day.`
       : (isDayComplete(getSelectedDateStr(), day.type)
           ? `${day.label}'s workout is caught up. Your streak is safe.`
