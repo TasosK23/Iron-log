@@ -295,6 +295,12 @@
   .v-reps{ color:#6FC7FF; }
   .v-sec{ color:var(--success); }
   #dayModal .modal-row > span:first-child{ white-space:nowrap; }
+  #dayModal .modal-ex{ padding:10px 0; border-top:1px solid var(--border); }
+  #dayModal .modal-ex:first-of-type{ border-top:none; }
+  #dayModal .modal-ex-name{ font-size:13.5px; color:var(--text); margin-bottom:6px; }
+  #dayModal .chips{ display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
+  #dayModal .chip{ white-space:nowrap; text-align:center; font-family:'JetBrains Mono',monospace; font-size:12px; padding:5px 2px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border); }
+  #dayModal .chip .sep{ color:var(--text-muted); }
   #dayModal .modal-vals .set{ white-space:nowrap; }
   #dayModal .modal-vals .vgroup{ display:block; white-space:nowrap; }
   #dayModal .modal-vals .vgroup + .vgroup{ margin-top:3px; }
@@ -529,7 +535,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.9';
+  const APP_VERSION = '2026.12.03.10';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1658,22 +1664,21 @@
         const done = sets.filter(s => s.done);
         if(!done.length) return '';
         let summary;
-        const SEP = '<span class="sep"> / </span>';
+        // Same layout for every exercise: one chip per set
         const R = v => `<span class="v-reps">${v||0}</span>`;
+        let chips;
         if(ex.type==='weight'){
           usedKinds.add('kg'); usedKinds.add('reps');
-          // Group consecutive sets with the same weight: one tidy line per weight
-          const groups = [];
-          done.forEach(s => {
-            const w = String(s.weight||0);
-            if(groups.length && groups[groups.length-1].w === w) groups[groups.length-1].reps.push(s.reps);
-            else groups.push({w, reps:[s.reps]});
-          });
-          summary = groups.map(g => `<span class="vgroup"><span class="v-kg">${g.w} kg</span><span class="sep"> · </span>${g.reps.map(R).join(SEP)}</span>`).join('');
+          chips = done.map(s => `<span class="chip"><span class="v-kg">${s.weight||0}</span><span class="sep">×</span>${R(s.reps)}</span>`);
+        } else if(ex.type==='bodyweight'){
+          usedKinds.add('reps');
+          chips = done.map(s => `<span class="chip">${R(s.reps)}</span>`);
+        } else {
+          usedKinds.add('sec');
+          chips = done.map(s => `<span class="chip v-sec">${s.seconds||0}s</span>`);
         }
-        else if(ex.type==='bodyweight'){ usedKinds.add('reps'); summary = done.map(s => `<span class="set">${R(s.reps)}</span>`).join(SEP); }
-        else { usedKinds.add('sec'); summary = done.map(s => `<span class="set v-sec">${s.seconds||0}s</span>`).join(SEP); }
-        return `<div class="modal-row"><span>${ex.name}</span><span class="modal-vals">${summary}</span></div>`;
+        summary = `<div class="chips">${chips.join('')}</div>`;
+        return `<div class="modal-ex"><div class="modal-ex-name">${ex.name}</div>${summary}</div>`;
       }).filter(Boolean).join('');
     }
     if(!rows){
@@ -1709,7 +1714,7 @@
       const onLabel = new Date(caughtUpOn + 'T00:00:00').toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'});
       rows += `<p class="modal-empty">Finished a day late, on ${onLabel}.</p>`;
     }
-    const LEG = {kg:['v-kg','kg (weight)'], reps:['v-reps','reps'], sec:['v-sec','seconds']};
+    const LEG = {kg:['v-kg','kg'], reps:['v-reps','reps'], sec:['v-sec','seconds']};
     const legend = usedKinds.size
       ? `<div class="val-legend">${['kg','reps','sec'].filter(k => usedKinds.has(k)).map(k => `<span class="${LEG[k][0]}"><i style="background:currentColor"></i>${LEG[k][1]}</span>`).join('')}</div>`
       : '';
