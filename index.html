@@ -527,7 +527,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.6';
+  const APP_VERSION = '2026.12.03.7';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1798,7 +1798,12 @@
     }
     const cell = calGridEl.querySelector(`.cal-cell[data-date="${ds}"]`);
     if(!cell){ showDayModal(ds); return; }
-    document.querySelector('.cal-section').scrollIntoView({behavior:'smooth', block:'start'});
+    // Frame the page so the whole calendar and the Vault card are on screen together
+    const calTop = document.querySelector('.cal-section').getBoundingClientRect().top + window.scrollY;
+    const vault = document.querySelector('.vault-card');
+    const vaultBottom = vault.getBoundingClientRect().bottom + window.scrollY;
+    const target = Math.max(0, Math.min(vaultBottom - window.innerHeight + 16, calTop - 12));
+    window.scrollTo({top: target, behavior: 'smooth'});
     cell.classList.remove('flash'); void cell.offsetWidth; cell.classList.add('flash');
     setTimeout(() => showDayModal(ds), 650);
   }
