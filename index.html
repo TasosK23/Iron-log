@@ -80,6 +80,14 @@
   .cal-cell:active{ transform:scale(.92); }
   .cal-cell.done{ background:linear-gradient(135deg, var(--success), #2E9E70); border-color:transparent; color:#0F2B20; font-weight:600; }
   .cal-cell.rest{ background:var(--surface-2); color:var(--text-muted); }
+  .cal-cell.partial{ background:linear-gradient(135deg, rgba(69,212,154,.55) 0 50%, rgba(69,212,154,.08) 50% 100%); border-color:var(--success); color:var(--text); font-weight:600; }
+  .early-btn{ display:block; width:calc(100% - 40px); margin:4px 20px 18px; background:transparent; border:1px dashed var(--border); color:var(--text-muted); font-size:12.5px; font-weight:600; padding:12px; border-radius:14px; cursor:pointer; }
+  .early-btn:active{ transform:scale(.98); }
+  .partial-banner{ margin:0 20px 14px; padding:12px 14px; border-radius:14px; border:1px solid var(--success); background:rgba(69,212,154,.1); display:flex; gap:10px; align-items:center; justify-content:space-between; font-size:12.5px; color:var(--text); }
+  .partial-banner button{ flex:none; background:none; border:1px solid var(--success); color:var(--success); border-radius:999px; padding:6px 12px; font-size:11.5px; font-weight:600; cursor:pointer; }
+  .today-chip.partial-chip{ background:rgba(69,212,154,.18); color:var(--success); border:1px solid var(--success); }
+  .day-pill .done-badge.half{ background:linear-gradient(135deg, var(--success) 0 50%, #1E2433 50% 100%); color:var(--text); border:1px solid var(--success); }
+  #dayModal .modal-sub.partial{ color:var(--success); opacity:.85; }
   .cal-cell.missed{ background:rgba(255,92,108,.14); border-color:var(--danger); color:var(--danger); }
   .cal-cell.pending{ border-color:var(--gold); color:var(--gold); }
   .cal-cell.grace{ background:rgba(255,203,107,.08); border:1.5px dashed var(--gold); color:var(--gold); }
@@ -375,6 +383,7 @@
       <button class="cal-today hidden" id="calToday" type="button">Back to this month</button>
       <div class="cal-legend">
         <span><i class="cal-dot" style="background:var(--success)"></i>Completed</span>
+        <span><i class="cal-dot" style="background:linear-gradient(135deg, rgba(69,212,154,.7) 0 50%, transparent 50% 100%); border:1px solid var(--success);"></i>Partial</span>
         <span><i class="cal-dot" style="background:var(--surface-2)"></i>Rest day</span>
         <span><i class="cal-dot" style="background:rgba(255,92,108,.16); border:1px solid var(--danger);"></i>Missed</span>
         <span><i class="cal-dot" style="background:transparent; border:1px solid var(--gold);"></i>Today</span>
@@ -536,7 +545,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.03.11';
+  const APP_VERSION = '2026.12.19.1';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1533,6 +1542,20 @@
       return sets && sets.length === ex.sets && sets.every(s => s.done);
     });
   }
+  // "Finished early" days: some sets done, saved, shown as Partial. They do NOT count
+  // toward the streak or the weekly total.
+  function setCounts(dateStr, dayType){
+    const list = exercisesFor(dayType, dateStr);
+    const log = data[dateStr] || {};
+    let done = 0, total = 0;
+    list.forEach(ex => { total += ex.sets; done += (log[ex.id] || []).filter(s => s.done).length; });
+    return {done, total};
+  }
+  function isPartialDay(dateStr, dayType){
+    if(!data._meta?.partialDays?.[dateStr] || dayType === 'rest') return false;
+    if(isFullyLogged(dateStr, dayType)) return false;
+    return setCounts(dateStr, dayType).done > 0;
+  }
   // Streak rule: optional days (rest, jump) always count; training days must be fully logged.
   function isDayComplete(dateStr, dayType){
     if(isOptionalType(dayType)) return true;
@@ -1661,7 +1684,10 @@
     const dTitle = dateObj.toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short', year:'numeric'});
     const dDone = dType !== 'rest' && isFullyLogged(dateStr, dType);
     const dLabel = (dType === 'jump' && dateStr < '2026-12-06') ? 'Rest Day' : (DAY_TITLE[dType] || '').replace(' (Optional)', '');
-    modalTitleEl.innerHTML = `${dTitle}<span class="modal-sub${dDone ? ' ok' : ''}">${dLabel}${dDone ? ' · ✓ Completed' : ''}</span>`;
+    const dPartial = !dDone && isPartialDay(dateStr, dType);
+    const pc = dPartial ? setCounts(dateStr, dType) : null;
+    const dStatus = dDone ? ' · ✓ Completed' : dPartial ? ` · Partial (${pc.done}/${pc.total} sets)` : '';
+    modalTitleEl.innerHTML = `${dTitle}<span class="modal-sub${dDone ? ' ok' : dPartial ? ' partial' : ''}">${dLabel}${dStatus}</span>`;
     let rows = '';
     const usedKinds = new Set();
     if(log){
@@ -2015,6 +2041,8 @@
       let cls = 'cal-cell';
       if(data._meta?.startDate && ds < data._meta.startDate && !isFullyLogged(ds, type)){
         cls += ' before';
+      } else if(isPartialDay(ds, type)){
+        cls += ' partial';
       } else if(type === 'jump'){
         cls += isFullyLogged(ds, type) ? ' done' : (isToday ? ' pending' : ' rest');
       } else if(isToday){
@@ -2155,9 +2183,13 @@
       const offset = i - todayIdx;
       const dateObj = new Date();
       dateObj.setDate(dateObj.getDate() + offset);
-      const pillDone = d.type !== 'rest' && offset <= 0 && isFullyLogged(dateObj.toLocaleDateString('en-CA'), d.type);
+      const pillDs = dateObj.toLocaleDateString('en-CA');
+      const pillDone = d.type !== 'rest' && offset <= 0 && isFullyLogged(pillDs, d.type);
+      const pillPartial = !pillDone && offset <= 0 && isPartialDay(pillDs, d.type);
       if(pillDone) cls.push('is-done');
-      return `<div class="${cls.join(' ')}" data-idx="${i}">${pillDone ? '<span class="done-badge" aria-label="Done">✓</span>' : ''}
+      const badge = pillDone ? '<span class="done-badge" aria-label="Done">✓</span>'
+        : pillPartial ? '<span class="done-badge half" aria-label="Partial"></span>' : '';
+      return `<div class="${cls.join(' ')}" data-idx="${i}">${badge}
         <span class="dnum">${dateObj.getDate()}</span>
         <span class="dname">${d.label}</span>
         <span class="dtype">${d.type.replace('legs','leg ')}</span>
@@ -2170,7 +2202,9 @@
     const title = DAY_TITLE[day.type];
     const isToday = selectedIndex === todayIndex();
     const selDone = day.type !== 'rest' && getSelectedDateStr() <= todayStr() && isFullyLogged(getSelectedDateStr(), day.type);
+    const selPartial = !selDone && isPartialDay(getSelectedDateStr(), day.type);
     const chip = selDone ? '<span class="today-chip done-chip">✓ Done</span>'
+      : selPartial ? '<span class="today-chip partial-chip">Partial</span>'
       : isToday ? '<span class="today-chip">Today</span>'
       : (isCatchUpIndex(selectedIndex) ? '<span class="today-chip catchup-chip">Catch-up</span>' : '');
     dayTitleEl.innerHTML = `<h2>${title}</h2>${chip}`;
@@ -2242,7 +2276,15 @@
       const fillBtn = (!locked && hasAnyHistory(day.type))
         ? `<button class="fill-all-btn" type="button" data-action="fillall" data-day="${day.type}">↻ Fill all weights from last time</button>`
         : '';
-      html += fillBtn + (day.type === 'jump' ? jumpIntroHTML() : '') + prepCardHTML(day.type) + list.map(ex => cardHTML(ex, locked)).join('');
+      const ds = getSelectedDateStr();
+      const counts = setCounts(ds, day.type);
+      let partialBanner = '', earlyBtn = '';
+      if(isPartialDay(ds, day.type)){
+        partialBanner = `<div class="partial-banner"><span>Finished early: ${counts.done} of ${counts.total} sets saved. This day shows as Partial and doesn't count toward your streak.</span>${locked ? '' : '<button type="button" data-action="resumeday">Resume</button>'}</div>`;
+      } else if(!locked && counts.done > 0 && !isFullyLogged(ds, day.type)){
+        earlyBtn = `<button class="early-btn" type="button" data-action="finishearly">Finish day early (${counts.done}/${counts.total} sets)</button>`;
+      }
+      html += partialBanner + fillBtn + (day.type === 'jump' ? jumpIntroHTML() : '') + prepCardHTML(day.type) + list.map(ex => cardHTML(ex, locked)).join('') + earlyBtn;
     }
     cardListEl.innerHTML = html;
   }
@@ -2338,6 +2380,29 @@
   });
 
   cardListEl.addEventListener('click', (e) => {
+    const earlyEl = e.target.closest('[data-action="finishearly"]');
+    if(earlyEl){
+      const day = SCHEDULE[selectedIndex], ds = getSelectedDateStr();
+      const c = setCounts(ds, day.type);
+      if(!confirm(`Finish today early?\n\nYour ${c.done} of ${c.total} sets are saved. The day shows as Partial and won't count toward your streak.`)) return;
+      if(!data._meta) data._meta = {bestStreak:0};
+      if(!data._meta.partialDays) data._meta.partialDays = {};
+      data._meta.partialDays[ds] = true;
+      clearInterval(restInterval); restBar.classList.add('hidden');
+      persist();
+      renderAll();
+      showToast(`Saved as Partial: ${c.done}/${c.total} sets`);
+      return;
+    }
+    const resumeEl = e.target.closest('[data-action="resumeday"]');
+    if(resumeEl){
+      const ds = getSelectedDateStr();
+      if(data._meta?.partialDays) delete data._meta.partialDays[ds];
+      persist();
+      renderAll();
+      showToast('Resumed: keep logging your sets');
+      return;
+    }
     const detailBtn = e.target.closest('.detail-toggle');
     if(detailBtn){
       const id = detailBtn.dataset.ex;
@@ -2509,7 +2574,7 @@
     const ds = cursor.toLocaleDateString('en-CA');
     if(startDate && ds < startDate) return null;
     const type = getScheduleTypeForDate(cursor);
-    if(type !== 'rest' && !isDayComplete(ds, type) && !data._meta.missReasons[ds]){
+    if(type !== 'rest' && !isDayComplete(ds, type) && !isPartialDay(ds, type) && !data._meta.missReasons[ds]){
       return ds;
     }
     return null;
