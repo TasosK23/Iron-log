@@ -80,6 +80,17 @@
   .cal-cell:active{ transform:scale(.92); }
   .cal-cell.done{ background:linear-gradient(135deg, var(--success), #2E9E70); border-color:transparent; color:#0F2B20; font-weight:600; }
   .cal-cell.rest{ background:var(--surface-2); color:var(--text-muted); }
+  #confirmModal{ align-items:center; padding:20px; z-index:120; }
+  #confirmModal .modal-card{ max-width:400px; border-radius:22px; border:1px solid var(--border); padding:22px 20px 18px; box-shadow:0 18px 48px rgba(0,0,0,.45), var(--machined); }
+  @media (prefers-reduced-motion: no-preference){ #confirmModal:not(.hidden) .modal-card{ animation: popIn .3s var(--spring); } }
+  #confirmTitle{ font-family:'Oswald',sans-serif; font-size:21px; margin:0 0 8px; color:var(--text); }
+  #confirmBody{ font-size:13.5px; line-height:1.5; color:var(--text-muted); margin:0 0 18px; }
+  #confirmBody b{ color:var(--text); white-space:nowrap; }
+  .confirm-actions{ display:flex; gap:10px; }
+  .confirm-actions button{ flex:1; padding:12px; border-radius:14px; font-size:14px; font-weight:700; cursor:pointer; }
+  .confirm-cancel{ background:var(--surface-2); border:1px solid var(--border); color:var(--text); }
+  .confirm-ok{ background:linear-gradient(135deg, var(--gold), var(--accent)); border:none; color:#1E2433; box-shadow:0 6px 18px rgba(255,138,61,.35); }
+  .confirm-actions button:active{ transform:scale(.97); }
   .cal-cell.partial{ background:linear-gradient(135deg, rgba(69,212,154,.55) 0 50%, rgba(69,212,154,.08) 50% 100%); border-color:var(--success); color:var(--text); font-weight:600; }
   .early-btn{ display:block; width:calc(100% - 40px); margin:4px 20px 18px; background:transparent; border:1px dashed var(--border); color:var(--text-muted); font-size:12.5px; font-weight:600; padding:12px; border-radius:14px; cursor:pointer; }
   .early-btn:active{ transform:scale(.98); }
@@ -522,6 +533,17 @@
   </div>
 </div>
 
+<div class="modal-overlay hidden" id="confirmModal">
+  <div class="modal-card">
+    <h3 id="confirmTitle"></h3>
+    <p id="confirmBody"></p>
+    <div class="confirm-actions">
+      <button type="button" class="confirm-cancel" id="confirmCancel">Cancel</button>
+      <button type="button" class="confirm-ok" id="confirmOk">OK</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay hidden" id="phaseModal">
   <div class="modal-card" style="text-align:center;">
     <div style="font-size:38px;">🚀</div>
@@ -545,7 +567,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.19.1';
+  const APP_VERSION = '2026.12.19.2';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -1762,7 +1784,34 @@
     if(history.state && history.state.ironModal === 'day'){ history.back(); }
     else dayModal.classList.add('hidden');
   }
+  // App-styled replacement for the phone's grey confirm() box
+  const confirmModal = document.getElementById('confirmModal');
+  let confirmResolve = null;
+  function appConfirm({title, body, ok = 'OK', cancel = 'Cancel'}){
+    document.getElementById('confirmTitle').textContent = title;
+    document.getElementById('confirmBody').innerHTML = body;
+    document.getElementById('confirmOk').textContent = ok;
+    document.getElementById('confirmCancel').textContent = cancel;
+    try{ history.pushState({ironModal:'confirm'}, ''); }catch(e){}
+    confirmModal.classList.remove('hidden');
+    return new Promise(res => { confirmResolve = res; });
+  }
+  function settleConfirm(val){
+    if(confirmModal.classList.contains('hidden')) return;
+    confirmModal.classList.add('hidden');
+    const r = confirmResolve; confirmResolve = null;
+    if(history.state && history.state.ironModal === 'confirm') history.back();
+    if(r) r(val);
+  }
+  document.getElementById('confirmOk').addEventListener('click', () => settleConfirm(true));
+  document.getElementById('confirmCancel').addEventListener('click', () => settleConfirm(false));
+  confirmModal.addEventListener('click', (e) => { if(e.target === confirmModal) settleConfirm(false); });
   window.addEventListener('popstate', () => {
+    if(!confirmModal.classList.contains('hidden')){
+      confirmModal.classList.add('hidden');
+      const r = confirmResolve; confirmResolve = null; if(r) r(false);
+      return;
+    }
     if(!dayModal.classList.contains('hidden')) dayModal.classList.add('hidden');
     else if(!pickModal.classList.contains('hidden')) pickModal.classList.add('hidden');
   });
@@ -2329,7 +2378,10 @@
   importBtn.addEventListener('click', () => {
     const pasted = window.prompt('Paste your backup code here:');
     if(!pasted) return;
-    if(!window.confirm('This will overwrite your current log. Continue?')) return;
+    appConfirm({title:'Restore this backup?', body:'This will <b>overwrite</b> your current log with the backup.', ok:'Restore', cancel:'Cancel'})
+      .then(yes => { if(yes) restoreBackup(pasted); });
+  });
+  function restoreBackup(pasted){
     try{
       const parsed = JSON.parse(pasted);
       data = parsed;
@@ -2340,7 +2392,7 @@
     }catch(e){
       backupNote.textContent = "⚠️ That code doesn't look valid — check you copied the whole thing.";
     }
-  });
+  }
 
   function renderAll(){
     applyPhase(todayStr());
@@ -2379,22 +2431,29 @@
     renderAll();
   });
 
+  function finishDayEarly(ds, c){
+    if(!data._meta) data._meta = {bestStreak:0};
+    if(!data._meta.partialDays) data._meta.partialDays = {};
+    data._meta.partialDays[ds] = true;
+    clearInterval(restInterval); restBar.classList.add('hidden');
+    persist();
+    renderAll();
+    showToast(`Saved as Partial: ${c.done}/${c.total} sets`);
+  }
   cardListEl.addEventListener('click', (e) => {
     const earlyEl = e.target.closest('[data-action="finishearly"]');
     if(earlyEl){
       const day = SCHEDULE[selectedIndex], ds = getSelectedDateStr();
       const c = setCounts(ds, day.type);
-      if(!confirm(`Finish today early?\n\nYour ${c.done} of ${c.total} sets are saved. The day shows as Partial and won't count toward your streak.`)) return;
-      if(!data._meta) data._meta = {bestStreak:0};
-      if(!data._meta.partialDays) data._meta.partialDays = {};
-      data._meta.partialDays[ds] = true;
-      clearInterval(restInterval); restBar.classList.add('hidden');
-      persist();
-      renderAll();
-      showToast(`Saved as Partial: ${c.done}/${c.total} sets`);
+      appConfirm({
+        title: 'Finish today early?',
+        body: `Your <b>${c.done} of ${c.total} sets</b> are saved. The day shows as <b>Partial</b> and won't count toward your streak. You can still tap Resume later today.`,
+        ok: 'Finish early', cancel: 'Keep going'
+      }).then(yes => { if(yes) finishDayEarly(ds, c); });
       return;
     }
     const resumeEl = e.target.closest('[data-action="resumeday"]');
+
     if(resumeEl){
       const ds = getSelectedDateStr();
       if(data._meta?.partialDays) delete data._meta.partialDays[ds];
