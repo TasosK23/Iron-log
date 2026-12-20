@@ -567,7 +567,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.19.2';
+  const APP_VERSION = '2026.12.20.1';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -940,6 +940,8 @@
 
   let data = {};
   let selectedIndex = todayIndex();
+  // -1 means "yesterday = last Sunday" (Monday catch-up of the jump day)
+  function schedAt(i){ return SCHEDULE[(i + 7) % 7]; }
   let saveTimer = null;
   let restInterval = null;
   let currentStreak = 0;
@@ -1013,7 +1015,7 @@
     const t = new Date();
     t.setDate(t.getDate() + 1);
     const idx = jsToScheduleIndex(t.getDay());
-    return DAY_TITLE[SCHEDULE[idx].type];
+    return DAY_TITLE[schedAt(idx).type];
   }
 
   function showToast(msg){
@@ -1111,14 +1113,16 @@
     return ds === todayStr() || ds === yesterdayStr();
   }
   function catchUpAvailable(){
-    const todayIdx = todayIndex();
-    if(todayIdx === 0) return false;
-    const type = SCHEDULE[todayIdx - 1].type;
-    if(isOptionalType(type)) return false;
+    const type = schedAt(todayIndex() - 1).type;
+    if(type === 'rest') return false;
     const ds = yesterdayStr();
     const start = data._meta?.startDate;
     if(start && ds < start) return false;
-    return !isDayComplete(ds, type) || data._meta?.catchUp?.[ds] === todayStr();
+    if(type === 'jump' && ds < '2026-12-06') return false;
+    if(data._meta?.catchUp?.[ds] === todayStr()) return true;
+    // Optional jump day: can be made up the next day; it never affects the streak either way
+    if(type === 'jump') return !isFullyLogged(ds, type);
+    return !isDayComplete(ds, type);
   }
   function isCatchUpIndex(idx){ return idx === todayIndex() - 1 && catchUpAvailable(); }
   function canLogIndex(idx){ return idx === todayIndex() || isCatchUpIndex(idx); }
@@ -1643,7 +1647,7 @@
   function updateStats(){
     const catchingUp = isCatchUpIndex(selectedIndex);
     const statDate = catchingUp ? yesterdayStr() : todayStr();
-    const day = SCHEDULE[catchingUp ? selectedIndex : todayIndex()];
+    const day = schedAt(catchingUp ? selectedIndex : todayIndex());
     let count = 0;
     const statLog = data[statDate] || {};
     Object.values(statLog).forEach(sets => sets.forEach(s => { if(s.done) count++; }));
@@ -2224,7 +2228,8 @@
 
   function renderWeek(){
     const todayIdx = todayIndex();
-    weekEl.innerHTML = SCHEDULE.map((d,i) => {
+    const idxs = (todayIdx === 0 && catchUpAvailable()) ? [-1,0,1,2,3,4,5,6] : [0,1,2,3,4,5,6];
+    weekEl.innerHTML = idxs.map(i => [schedAt(i), i]).map(([d,i]) => {
       const cls = ['day-pill'];
       if(i===todayIdx) cls.push('is-today');
       if(isCatchUpIndex(i)) cls.push('is-catchup');
@@ -2247,7 +2252,7 @@
   }
 
   function renderHero(){
-    const day = SCHEDULE[selectedIndex];
+    const day = schedAt(selectedIndex);
     const title = DAY_TITLE[day.type];
     const isToday = selectedIndex === todayIndex();
     const selDone = day.type !== 'rest' && getSelectedDateStr() <= todayStr() && isFullyLogged(getSelectedDateStr(), day.type);
@@ -2269,7 +2274,7 @@
 
   function renderPreviewBanner(){
     const isToday = selectedIndex === todayIndex();
-    const day = SCHEDULE[selectedIndex];
+    const day = schedAt(selectedIndex);
     if(isToday || day.type === 'rest'){ previewBannerEl.innerHTML = ''; return; }
     const catching = isCatchUpIndex(selectedIndex);
     const selDs = getSelectedDateStr();
@@ -2293,10 +2298,14 @@
   function catchUpBannerHTML(){
     if(selectedIndex !== todayIndex() || !catchUpAvailable()) return '';
     const ds = yesterdayStr();
-    const type = SCHEDULE[todayIndex() - 1].type;
-    if(isDayComplete(ds, type) || data._meta?.missReasons?.[ds]) return '';
+    const type = schedAt(todayIndex() - 1).type;
+    const yDone = type === 'jump' ? isFullyLogged(ds, type) : isDayComplete(ds, type);
+    if(yDone || data._meta?.missReasons?.[ds]) return '';
+    const why = type === 'jump'
+      ? 'You can still do it today, alongside today\'s workout. It never affects your streak.'
+      : 'You have until midnight to catch up and keep your streak. You can do it alongside today\'s workout.';
     return `<div class="catchup-banner">
-      <span>⏳ Yesterday's ${DAY_TITLE[type]} isn't done. You have until midnight to catch up and keep your streak.</span>
+      <span>⏳ Yesterday's ${DAY_TITLE[type].replace(' (Optional)','')} isn't done. ${why}</span>
       <button type="button" data-action="gocatchup">Do it now</button>
     </div>`;
   }
@@ -2314,7 +2323,7 @@
   }
 
   function renderCards(){
-    const day = SCHEDULE[selectedIndex];
+    const day = schedAt(selectedIndex);
     let html = catchUpBannerHTML();
     if(day.type === 'rest'){
       const msg = REST_MESSAGES[Math.floor(Math.random()*REST_MESSAGES.length)];
@@ -2443,7 +2452,7 @@
   cardListEl.addEventListener('click', (e) => {
     const earlyEl = e.target.closest('[data-action="finishearly"]');
     if(earlyEl){
-      const day = SCHEDULE[selectedIndex], ds = getSelectedDateStr();
+      const day = schedAt(selectedIndex), ds = getSelectedDateStr();
       const c = setCounts(ds, day.type);
       appConfirm({
         title: 'Finish today early?',
@@ -2480,7 +2489,7 @@
     const copyBtn = e.target.closest('.copy-btn');
     if(copyBtn){
       const exId = copyBtn.dataset.ex;
-      const day = SCHEDULE[selectedIndex];
+      const day = schedAt(selectedIndex);
       const ex = EXERCISES.find(x => x.id === exId && x.day.includes(day.type));
       const last = lastSessionSets(exId);
       if(last && ex){
@@ -2505,7 +2514,7 @@
     const sameWtBtn = e.target.closest('.same-weight-btn');
     if(sameWtBtn){
       const exId = sameWtBtn.dataset.ex;
-      const day = SCHEDULE[selectedIndex];
+      const day = schedAt(selectedIndex);
       const ex = EXERCISES.find(x => x.id === exId && x.day.includes(day.type));
       const sets = ensureDate(logDate(), exId, ex);
       const w = sets[0].weight;
@@ -2521,7 +2530,7 @@
       const row = checkBtn.closest('.set-row');
       const exId = row.dataset.ex;
       const idx = Number(row.dataset.idx);
-      const day = SCHEDULE[selectedIndex];
+      const day = schedAt(selectedIndex);
       const ex = EXERCISES.find(x => x.id === exId && x.day.includes(day.type));
       const ld = logDate();
       const sets = ensureDate(ld, exId, ex);
@@ -2605,7 +2614,7 @@
     const row = input.closest('.set-row');
     const exId = row.dataset.ex;
     const idx = Number(row.dataset.idx);
-    const day = SCHEDULE[selectedIndex];
+    const day = schedAt(selectedIndex);
     const ex = EXERCISES.find(x => x.id === exId && x.day.includes(day.type));
     const sets = ensureDate(logDate(), exId, ex);
     sets[idx][input.dataset.field] = input.value;
