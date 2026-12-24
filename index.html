@@ -182,6 +182,28 @@
 
   main{ padding:16px 20px 0; }
   .card{ position:relative; overflow:hidden; background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:16px 16px 14px; margin-bottom:14px; box-shadow:var(--machined); }
+  /* ---- Computer / wide screens: use the extra width (phones unchanged) ---- */
+  @media (min-width: 900px){
+    #app{ max-width:1180px; }
+    .page-tabs{ max-width:640px; }
+    .week{ justify-content:center; }
+    .day-pill{ flex:1 1 0; width:auto; max-width:150px; }
+    #cardList{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; align-items:start; }
+    #cardList > *{ margin:0; }
+    #cardList > .fill-all-btn, #cardList > .catchup-banner, #cardList > .partial-banner,
+    #cardList > .prep-card, #cardList > .jump-intro, #cardList > .early-btn, #cardList > .empty{ grid-column:1 / -1; }
+    #cardList > .early-btn{ width:100%; }
+    #streakPage:not(.hidden){ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); column-gap:24px; align-items:start; padding:0 20px; }
+    #streakPage > .streak-hero{ grid-column:1; grid-row:1; }
+    #streakPage > .cal-section{ grid-column:1; grid-row:2; padding-left:0; padding-right:0; }
+    #streakPage > main{ grid-column:2; grid-row:1 / span 3; padding:26px 0 0 !important; }
+    #stList{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:14px; align-items:start; }
+    #stList > .st-group{ grid-column:1 / -1; }
+    #stList > .st-card{ margin-bottom:14px; }
+    #miscPage > main{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; align-items:start; }
+    #miscPage > main > *{ margin:0; }
+    #miscPage > main > p{ grid-column:1 / -1; }
+  }
   .page-tab:focus-visible, .day-pill:focus-visible, .streak-chip:focus-visible, .copy-btn:focus-visible, .detail-toggle:focus-visible, .preview-banner button:focus-visible, .save-warning button:focus-visible, #restSkip:focus-visible{
     outline:2px solid var(--gold); outline-offset:2px;
   }
@@ -610,7 +632,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.24.1';
+  const APP_VERSION = '2026.12.25.1';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
