@@ -36,9 +36,28 @@
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
 
   .page-tabs{ display:flex; position:relative; padding:4px; margin:14px auto 0; max-width:480px; width:calc(100% - 40px); background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:var(--machined); }
-  .page-tabs::before{ content:''; position:absolute; top:4px; bottom:4px; left:4px; width:calc((100% - 8px) / 3); border-radius:12px; background:linear-gradient(135deg, var(--gold), var(--accent)); box-shadow:0 4px 16px rgba(255,138,61,.3); transition:transform .38s var(--spring); }
+  .page-tabs::before{ content:''; position:absolute; top:4px; bottom:4px; left:4px; width:calc((100% - 8px) / 4); border-radius:12px; background:linear-gradient(135deg, var(--gold), var(--accent)); box-shadow:0 4px 16px rgba(255,138,61,.3); transition:transform .38s var(--spring); }
   .page-tabs[data-active="streak"]::before{ transform:translateX(100%); }
-  .page-tabs[data-active="misc"]::before{ transform:translateX(200%); }
+  .page-tabs[data-active="stretch"]::before{ transform:translateX(200%); }
+  .page-tabs[data-active="misc"]::before{ transform:translateX(300%); }
+  .st-progress{ height:8px; border-radius:99px; background:var(--surface-2); overflow:hidden; margin:10px 0 6px; }
+  .st-progress > i{ display:block; height:100%; width:0; background:linear-gradient(90deg, var(--success), #2E9E70); transition:width .4s var(--ease-out, ease-out); }
+  .st-group{ font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--gold); margin:18px 4px 8px; }
+  .st-card{ padding:14px 16px; }
+  .st-card.is-done{ border-color:var(--success); }
+  .st-top{ display:flex; gap:12px; align-items:flex-start; }
+  .st-check{ flex:none; width:38px; height:38px; border-radius:50%; border:2px solid var(--border); background:var(--surface-2); color:#0F2B20; font-size:18px; font-weight:800; cursor:pointer; }
+  .st-card.is-done .st-check{ background:var(--success); border-color:var(--success); }
+  .st-main{ flex:1; min-width:0; }
+  .st-name{ font-family:'Oswald',sans-serif; font-size:17px; color:var(--text); }
+  .st-dose{ font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--gold); margin-top:2px; }
+  .st-why{ font-size:12.5px; color:var(--text-muted); margin:6px 0 0; line-height:1.45; }
+  .st-card details{ margin-top:8px; }
+  .st-card summary{ font-size:12.5px; color:var(--gold); cursor:pointer; font-weight:600; }
+  .st-card ol{ margin:8px 0 0; padding-left:18px; font-size:12.5px; color:var(--text); line-height:1.5; }
+  .st-video{ display:inline-block; margin-top:8px; font-size:12.5px; font-weight:600; color:var(--accent); text-decoration:none; border:1px solid rgba(255,138,61,.5); border-radius:999px; padding:6px 12px; }
+  .st-timer{ margin-top:10px; width:100%; padding:10px; border-radius:12px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:600; cursor:pointer; }
+  .st-timer.running{ border-color:var(--accent); color:var(--accent); }
   .page-tab{ flex:1; position:relative; z-index:1; font-family:'Oswald',sans-serif; font-weight:600; font-size:12px; letter-spacing:.4px; text-transform:uppercase; padding:9px 4px; border-radius:12px; background:none; border:none; color:var(--text-muted); cursor:pointer; transition:color .25s ease; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .page-tab.active{ color:var(--bg); }
   .page.hidden{ display:none; }
@@ -339,6 +358,7 @@
 <div class="page-tabs">
   <button class="page-tab active" type="button" data-page="workout">Workout</button>
   <button class="page-tab" type="button" data-page="streak">🔥 Streak</button>
+  <button class="page-tab" type="button" data-page="stretch">Stretch</button>
   <button class="page-tab" type="button" data-page="misc">Misc</button>
 </div>
 <div id="saveWarning" class="save-warning hidden">
@@ -426,6 +446,29 @@
         <div class="card-head"><span class="card-name">Personal Records</span></div>
         <p class="card-blurb">Your best-ever set for every exercise you've logged so far.</p>
         <div id="prList"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="stretchPage" class="page hidden">
+    <main style="padding-top:20px;">
+      <div class="card">
+        <span class="card-tag">Daily · about 13 min</span>
+        <div class="card-head"><span class="card-name">Mobility &amp; Posture</span><span class="card-badge" id="stCount">0/0</span></div>
+        <p class="card-blurb">For duck feet, a tilted-forward pelvis, rounded shoulders and touching your toes. Do it at least 5 days a week: after your workout instead of the usual cooldown, or any time in the evening. Gentle tension only, never pain.</p>
+        <div class="st-progress"><i id="stBar"></i></div>
+        <p class="backup-note" id="stWeek" style="margin:0;"></p>
+      </div>
+      <div id="stList"></div>
+      <div class="card">
+        <span class="card-tag">Progress</span>
+        <div class="card-head"><span class="card-name">Toe-Touch Test</span></div>
+        <p class="card-blurb">Once a week, after the routine: stand with straight legs, reach down slowly and measure how many cm your fingertips are from the floor (0 = touching). Lower is better.</p>
+        <div style="display:flex; gap:8px; align-items:center; margin:8px 0 0;">
+          <input class="bw-input" id="reachInput" type="number" inputmode="decimal" placeholder="cm from floor">
+          <button class="backup-btn" id="reachLogBtn" type="button">Log</button>
+        </div>
+        <p class="backup-note" id="reachSummary"></p>
       </div>
     </main>
   </div>
@@ -567,7 +610,7 @@
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.20.1';
+  const APP_VERSION = '2026.12.24.1';
   const SCHEDULE = [
     {label:'Mon', type:'push'}, {label:'Tue', type:'pull'}, {label:'Wed', type:'legsA'},
     {label:'Thu', type:'push'}, {label:'Fri', type:'pull'}, {label:'Sat', type:'legsB'}, {label:'Sun', type:'jump'},
@@ -2416,12 +2459,142 @@
     updateStats();
     renderStreakPage();
     renderJumpTest();
+    if(!stTimer) renderStretch();
   }
+
+  // ---- Stretch tab: daily mobility & posture routine (not part of the streak) ----
+  const STRETCHES = [
+    {g:'Hips · duck feet', id:'hip9090', name:'90/90 Hip Switch', dose:'2 × 8 per side',
+      why:'Duck feet often come with stiff hips that turn out easily but not in. This trains the inward rotation.',
+      how:['Sit on the mat, both knees bent 90°, feet wide, leaning back on your hands.','Let both knees fall to the left so both legs make 90° angles, then to the right.','Move slowly and keep your chest tall. Each switch to one side is a rep.']},
+    {g:'Hips · duck feet', id:'fig4', name:'Figure-4 Stretch', dose:'45 s per side', hold:45, sides:true,
+      why:'Stretches the deep hip muscles (piriformis and glutes) that pull your feet outward when tight.',
+      how:['Lie on your back, knees bent. Cross your right ankle over your left knee.','Pull your left thigh toward your chest until you feel it in the right glute.','Breathe slowly, then switch sides.']},
+    {g:'Hips · duck feet', id:'ankle', name:'Knee-to-Wall Ankle Rock', dose:'10 per side',
+      why:'Stiff ankles make your feet turn out to cope when you squat or walk. This opens them up.',
+      how:['Face a wall, one foot about a hand-length away from it, foot pointing straight ahead.','Keeping the heel down, push your knee forward over your toes to touch the wall, then back.','Move the foot further away as it gets easy.']},
+    {g:'Pelvis · duck butt', id:'hipflex', name:'Half-Kneeling Hip Flexor Stretch', dose:'45 s per side', hold:45, sides:true,
+      why:'Tight hip flexors tilt the pelvis forward and push your butt out. This is the key stretch for it.',
+      how:['Kneel on the mat on your right knee, left foot in front.','Squeeze your right glute hard and tuck your hips under, like zipping up tight jeans.','Shift forward slightly until you feel the front of your right hip. Keep the back flat, then switch.']},
+    {g:'Pelvis · duck butt', id:'bridge', name:'Glute Bridge with Pelvic Tuck', dose:'12 reps, 2 s squeeze',
+      why:'Weak glutes let the pelvis tip forward. Squeezing with the pelvis tucked trains the opposite tilt.',
+      how:['Lie on your back, knees bent, feet flat.','First flatten your lower back into the mat by tucking your hips, then push up into a bridge.','Squeeze your glutes for 2 s at the top without arching your back.']},
+    {g:'Pelvis · duck butt', id:'deadbug', name:'Dead Bug', dose:'8 per side',
+      why:'Trains your abs to hold the pelvis level, which keeps the duck-butt posture from coming back.',
+      how:['Lie on your back, arms up to the ceiling, knees up at 90°.','Press your lower back into the mat and keep it there the whole time.','Slowly lower your opposite arm and leg toward the floor, return, switch sides.']},
+    {g:'Shoulders · rolled in', id:'pec', name:'Wall Pec Stretch', dose:'45 s per side', hold:45, sides:true,
+      why:'Tight chest muscles pull your shoulders forward and roll your arms in.',
+      how:['Stand beside a wall. Put your forearm on it with your elbow at shoulder height, bent 90°.','Step forward and slowly turn your chest away from the wall until you feel the front of the chest.','Keep the shoulder down, away from your ear, then switch sides.']},
+    {g:'Shoulders · rolled in', id:'wallangel', name:'Wall Angel', dose:'2 × 10',
+      why:'Strengthens the upper back that holds your shoulders back. Studies show strengthening works better than stretching alone for rounded shoulders.',
+      how:['Stand with your back, head and butt against a wall, feet a step forward.','Arms in a goalpost shape with backs of hands and elbows touching the wall.','Slide your arms up and down slowly, keeping them in contact with the wall as much as you can.']},
+    {g:'Shoulders · rolled in', id:'openbook', name:'Open Book', dose:'8 per side',
+      why:'Loosens the upper back so you can sit and stand tall without forcing it.',
+      how:['Lie on your side, knees bent to 90°, arms straight out in front, palms together.','Open the top arm up and over to the other side, following it with your eyes, knees stay together.','Pause, breathe out, return. Do all reps, then turn over.']},
+    {g:'Hamstrings · touch your toes', id:'hamstring', name:'Lying Hamstring Stretch', dose:'2 × 45 s per side', hold:45, sides:true,
+      why:'Tight hamstrings are the main thing stopping you touching your toes. Daily 30–60 s stretches work.',
+      how:['Lie on your back and lift one leg, holding behind the thigh with both hands.','Straighten the knee until you feel the back of the thigh, toes pulled toward you.','Keep the other leg flat on the mat. Relax and breathe, then switch.']},
+    {g:'Hamstrings · touch your toes', id:'ragdoll', name:'Ragdoll Forward Fold', dose:'60 s', hold:60,
+      why:'Practises the actual toe-touch: lets the back of your legs and spine relax into the position.',
+      how:['Stand with feet hip-width, knees slightly bent.','Fold forward and let your upper body hang, holding opposite elbows.','Breathe out and let gravity pull you lower. Straighten the knees a little as it eases.']},
+  ];
+  let stTimer = null;
+  function stretchDoneToday(){ return (data._meta?.stretchLog?.[todayStr()]) || []; }
+  function renderStretch(){
+    const done = stretchDoneToday();
+    let html = '', lastG = '';
+    STRETCHES.forEach(st => {
+      if(st.g !== lastG){ html += `<p class="st-group">${st.g}</p>`; lastG = st.g; }
+      const isDone = done.includes(st.id);
+      html += `<div class="card st-card${isDone ? ' is-done' : ''}" data-st="${st.id}">
+        <div class="st-top">
+          <button type="button" class="st-check" data-st-check="${st.id}" aria-label="Mark done">${isDone ? '✓' : ''}</button>
+          <div class="st-main">
+            <div class="st-name">${st.name}</div>
+            <div class="st-dose">${st.dose}</div>
+            <p class="st-why">${st.why}</p>
+          </div>
+        </div>
+        <details><summary>How to do it</summary><ol>${st.how.map(h => `<li>${h}</li>`).join('')}</ol>
+          <a class="st-video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(st.name + ' stretch how to')}" target="_blank" rel="noopener">▶ Watch form video</a></details>
+        ${st.hold ? `<button type="button" class="st-timer" data-st-timer="${st.id}">▶ Start ${st.hold}s timer${st.sides ? ' (one side)' : ''}</button>` : ''}
+      </div>`;
+    });
+    document.getElementById('stList').innerHTML = html;
+    document.getElementById('stCount').textContent = `${done.length}/${STRETCHES.length}`;
+    document.getElementById('stBar').style.width = `${Math.round(done.length / STRETCHES.length * 100)}%`;
+    // days this week (Mon–Sun) with the full routine done
+    const now = new Date(); const monday = new Date(now); monday.setDate(now.getDate() - todayIndex());
+    let full = 0;
+    for(let i=0; i<7; i++){ const d = new Date(monday); d.setDate(monday.getDate()+i); const l = data._meta?.stretchLog?.[d.toLocaleDateString('en-CA')]; if(l && l.length >= STRETCHES.length) full++; }
+    document.getElementById('stWeek').textContent = `This week: ${full} full routine${full === 1 ? '' : 's'} (goal: 5+)`;
+    renderReach();
+  }
+  function renderReach(){
+    const log = data._meta?.reachLog || {};
+    const keys = Object.keys(log).sort();
+    const el = document.getElementById('reachSummary');
+    if(!keys.length){ el.textContent = 'No tests yet. Log your first one to see your progress.'; return; }
+    const first = log[keys[0]], last = log[keys[keys.length-1]];
+    const diff = Math.round((first - last) * 10) / 10;
+    el.innerHTML = keys.length > 1
+      ? `Now ${last} cm from the floor · ${diff >= 0 ? diff + ' cm closer' : Math.abs(diff) + ' cm further'} than on ${formatStartDate(keys[0])}<br>${keys.slice(-5).reverse().map(k => `${formatStartDate(k)}: ${log[k]} cm`).join(' · ')}`
+      : `Starting point: ${last} cm from the floor (${formatStartDate(keys[0])})`;
+  }
+  document.getElementById('stList').addEventListener('click', (e) => {
+    const chk = e.target.closest('[data-st-check]');
+    if(chk){
+      const id = chk.dataset.stCheck, ds = todayStr();
+      if(!data._meta) data._meta = {bestStreak:0};
+      if(!data._meta.stretchLog) data._meta.stretchLog = {};
+      const list = data._meta.stretchLog[ds] || [];
+      const i = list.indexOf(id);
+      if(i >= 0) list.splice(i, 1); else { list.push(id); if(navigator.vibrate){ try{ navigator.vibrate(15); }catch(err){} } }
+      data._meta.stretchLog[ds] = list;
+      persist();
+      renderStretch();
+      if(list.length === STRETCHES.length && i < 0) showToast('✓ Full mobility routine done today');
+      return;
+    }
+    const tb = e.target.closest('[data-st-timer]');
+    if(tb){
+      primeAudio();
+      const st = STRETCHES.find(x => x.id === tb.dataset.stTimer);
+      if(stTimer){ clearInterval(stTimer.iv); const old = document.querySelector(`[data-st-timer="${stTimer.id}"]`); if(old){ old.classList.remove('running'); } if(stTimer.id === st.id){ stTimer = null; renderStretch(); return; } }
+      let left = st.hold;
+      tb.classList.add('running');
+      tb.textContent = `⏸ ${left}s, tap to stop`;
+      stTimer = {id: st.id, iv: setInterval(() => {
+        left--;
+        const btn = document.querySelector(`[data-st-timer="${st.id}"]`);
+        if(left <= 0){
+          clearInterval(stTimer.iv); stTimer = null;
+          playChime(); if(navigator.vibrate){ try{ navigator.vibrate([120,80,120]); }catch(err){} }
+          if(btn){ btn.classList.remove('running'); btn.textContent = st.sides ? '✓ Done! Switch sides: ▶ start again' : '✓ Done!'; }
+          return;
+        }
+        if(btn) btn.textContent = `⏸ ${left}s, tap to stop`;
+      }, 1000)};
+    }
+  });
+  document.getElementById('reachLogBtn').addEventListener('click', () => {
+    const input = document.getElementById('reachInput');
+    if(input.value === '') return;
+    const val = Number(input.value);
+    if(isNaN(val)) return;
+    if(!data._meta) data._meta = {bestStreak:0};
+    if(!data._meta.reachLog) data._meta.reachLog = {};
+    data._meta.reachLog[todayStr()] = val;
+    persist();
+    input.value = '';
+    renderReach();
+  });
 
   function showPage(page){
     document.getElementById('workoutPage').classList.toggle('hidden', page !== 'workout');
     document.getElementById('streakPage').classList.toggle('hidden', page !== 'streak');
     document.getElementById('miscPage').classList.toggle('hidden', page !== 'misc');
+    document.getElementById('stretchPage').classList.toggle('hidden', page !== 'stretch');
     document.querySelector('.page-tabs').dataset.active = page;
     document.querySelectorAll('.page-tab').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.page === page);
